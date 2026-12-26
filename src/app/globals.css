@@ -59,23 +59,11 @@ summary::-webkit-details-marker {display:none}
 .home {width:min(100%,680px);margin:24px auto 44px;display:grid;gap:14px}
 .panel,.sheet,.sheet-elevated,.player-card-hero,.retired-hero {background:white;border-radius:22px;padding:var(--gutter);min-width:0}
 .panel {padding:30px 36px}
-.intro {padding-bottom:14px}
-.profile-intro {display:flex;justify-content:space-between;align-items:center;gap:4px;margin:16px 0 26px}
-.profile-intro h1 {font-size:34px}
 .home p {font-size:15px;font-weight:450;color:var(--ink-secondary);margin-top:9px;line-height:1.55}
-.profile-intro p {font-size:17px;color:var(--ink-tertiary)}
-.kit {width:36%;flex:none;aspect-ratio:1;background:url('/kit.webp') center/contain no-repeat;mix-blend-mode:multiply}
-.customize {margin:5px auto 0;display:flex;min-height:46px;gap:3px;font-size:15px;color:var(--ink-secondary)}
-.customize svg {color:#8b95a1}
-.menu {padding-block:10px}
-.menu h2 {padding-top:16px;margin-bottom:9px}
-.menu button,.record summary,.candidate {display:flex;align-items:center;gap:13px;width:100%;text-align:left;font-size:17px;font-weight:640;color:#333d4b;padding:15px 0}
-.menu button {margin:0 -12px;padding:13px 12px;width:calc(100% + 24px);border-radius:15px}
-.menu button>span:first-of-type,.record summary span,.candidate span {flex:1;min-width:0}
-.menu small,.record small,.candidate small,.draft small {display:block;margin-top:3px}
-.menu svg,.record svg {width:19px;color:#b0b8c1}
-.limit {font-size:14px;color:var(--ink-tertiary);font-weight:500;margin-right:-8px}
-.home .bonus {text-align:center;background:#f9fafb;color:var(--ink-tertiary);font-size:14px;padding:14px;border-radius:14px;margin:10px 0 18px}
+.record summary,.candidate {display:flex;align-items:center;gap:13px;width:100%;text-align:left;font-size:17px;font-weight:640;color:#333d4b;padding:15px 0}
+.record summary span,.candidate span {flex:1;min-width:0}
+.record small,.candidate small,.draft small {display:block;margin-top:3px}
+.record svg {width:19px;color:#b0b8c1}
 .empty {text-align:center;padding:60px 0}
 .empty .sport {width:104px;margin:0 auto 20px}
 .empty .btn {margin-top:28px}
@@ -223,7 +211,7 @@ progress::-webkit-progress-value {background:var(--blue)}
 @media(hover:hover) {
   .btn-primary:hover {background:#1b64da}
   .btn-secondary:hover,.topbar-btn:hover,.back:hover {background:#e5e8eb}
-  .choice-card:not(:disabled):hover,.menu button:hover,.attributes button:hover {background:#edf5ff}
+  .choice-card:not(:disabled):hover,.attributes button:hover {background:#edf5ff}
   .text-link:hover,.candidate:hover,.stage-tab:hover {color:var(--pitch-bright)}
 }
 @media(min-width:1050px) {
@@ -247,19 +235,8 @@ progress::-webkit-progress-value {background:var(--blue)}
   .home {margin:0 auto 14px;gap:10px;grid-template-columns:minmax(0,1fr)}
   .panel,.sheet,.sheet-elevated,.player-card-hero,.retired-hero,.preseason .plan {border-radius:0}
   .panel {padding:22px var(--gutter)}
-  .intro {padding-block:16px 8px}
   .brand-lockup {font-size:18px}
   .brand-lockup .sport {width:28px}
-  .profile-intro {margin:21px 0 23px}
-  .profile-intro h1 {font-size:clamp(23px,6.9vw,32px)}
-  .profile-intro p {font-size:15px}
-  .kit {width:43%;max-width:184px;margin-right:-9px}
-  .menu {padding-block:8px}
-  .menu h2 {font-size:20px;margin-bottom:5px}
-  .menu button {gap:10px;padding:13px 12px;font-size:16.5px}
-  .menu small {font-size:13.5px}
-  .menu .sport {width:49px;margin-left:-4px}
-  .menu .limit {font-size:13px;margin-right:-8px}
   .profile-fields {grid-template-columns:1.2fr 1fr;gap:10px}
   .draft .subhead {margin-bottom:12px}
   .draft .subhead h2 {font-size:19px}
@@ -319,9 +296,6 @@ progress::-webkit-progress-value {background:var(--blue)}
   :root {--gutter:17px}
   .stepper-node {font-size:12px}
   .plan-tabs button {font-size:13px}
-  .menu .sport {width:44px}
-  .menu small {font-size:13px}
-  .menu button {gap:8px}
   .live-game {padding:14px}
 }
 @media(prefers-reduced-motion:reduce) {

@@ -24,6 +24,7 @@ import {
   getStatLabels,
   statsToArray,
 } from '@/engine/worldData';
+import { Kickoff, StoryIntro } from './Kickoff';
 import { RadarChart } from './RadarChart';
 
 const SERVER_WEEKLY_INFO = {
@@ -145,15 +146,6 @@ export function StartAndDraft({
     setFocusStats([focusStats[1], idx]);
   };
 
-  const quickStart = () => {
-    if (savedCareer) return handleSelectMode('CAREER');
-    const seed=crypto.getRandomValues(new Uint32Array(1))[0];
-    const candidate=generateDraftCandidates('ST',seed,'PRO')[0];
-    const [a,b]=getRoleById(candidate.roleId).preferredStats;
-    onStartCareer(createNewCareer({name:RANDOM_NAMES[seed%RANDOM_NAMES.length],nationality:'KR',position:'ST',
-      mode:'CAREER',difficulty:'PRO',candidate,focusStats:[a,b],customSeed:seed}));
-  };
-
   const handleLaunch = () => {
     if (savedCareer && savedCareer.phase !== 'RETIRED' && !confirmOverwrite) {
       setConfirmOverwrite(true);
@@ -198,9 +190,7 @@ export function StartAndDraft({
   if (view === 'DRAFT') return <main className="home draft">
     <section className="panel">
       {back}
-      <h1>{scenario?.title ?? (weekly?'주간 도전':'선수 만들기')}</h1>
-      {scenario && <p>{scenario.objectiveText}　기한 {scenario.deadlineSeasons}시즌</p>}
-      {weekly && <p>{week}에는 모두 같은 조건에서 시작해요.</p>}
+      {scenario || weekly ? <StoryIntro scenario={scenario} week={week}/> : <h1>선수 만들기</h1>}
       <div className="profile-fields">
         <div><label htmlFor="input-player-name">선수 이름</label>
           <div className="name-field">
@@ -214,7 +204,7 @@ export function StartAndDraft({
           </select>
         </div>
       </div>
-      {natMeta?.note && <small>{natMeta.note}</small>}
+      {!scenario && natMeta?.note && <small>{natMeta.note}</small>}
       <div className="subhead"><h2>난이도</h2><span>은퇴 점수 {level?.mult.replace('x','배')}</span></div>
       <div className="plan-tabs">{DIFFICULTY_OPTIONS.map(d=><button key={d.id} aria-pressed={difficulty===d.id} disabled={weekly} onClick={()=>setDifficulty(d.id)}>{d.label}</button>)}</div>
       <small>{level?.desc}</small>
@@ -255,36 +245,8 @@ export function StartAndDraft({
     </section>
   </main>;
 
-  return <main className="home">
-    <section className="panel intro">
-      <header className="brand-lockup"><SportIcon index={7}/>Pitch &amp; Fate</header>
-      <div className="profile-intro">
-        <div>
-          <h1>{resume?resume.name:'18살, 프로 데뷔'}</h1>
-          {resume?<p>{resume.seasonYear} 시즌　{resume.clubs[resume.contract.clubId].name}<br/>{resume.age}세　{resume.position}　OVR {resume.ovr}</p>:<p>한국인 스트라이커로<br/>첫 시즌을 시작해요</p>}
-        </div>
-        <div className="kit" aria-hidden="true"/>
-      </div>
-      <button id={resume?'btn-resume-career':'btn-quick'} className="btn btn-primary btn-lg btn-block" onClick={resume?onResume:quickStart}>{resume?'이어하기':'바로 시작하기'}</button>
-      <button id="btn-new-career" className="text-link customize" onClick={()=>handleSelectMode('CAREER')}>{resume?'새 선수 만들기':'선수 직접 만들기'}<ChevronRight size={16}/></button>
-    </section>
-    <section className="panel menu">
-      <button id="btn-mode-weekly-hero" onClick={()=>handleSelectMode('WEEKLY_SEED')}>
-        <SportIcon index={0}/><span>주간 도전<small>{week}</small></span><ChevronRight/>
-      </button>
-      <button id="btn-open-hof" onClick={()=>{setView('HOF');window.scrollTo(0,0)}}>
-        <SportIcon index={1}/><span>명예의 전당<small>{hallOfFame.length?'최고 기록 '+hallOfFame[0].careerScore.toLocaleString()+'점':'은퇴한 선수의 기록'}</small></span><ChevronRight/>
-      </button>
-    </section>
-    <section className="panel menu" id="scenarios-section">
-      <h2>시나리오 도전</h2>
-      {SCENARIOS.map((sc,i)=><button key={sc.id} id={'btn-scenario-'+sc.id} onClick={()=>handleSelectMode('SCENARIO',sc.id)}>
-        <SportIcon index={i+2}/><span>{sc.title}<small>{['4부에서 유럽 5대 리그 주전 되기','잦은 부상을 이겨내고 정상에 오르기','빅클럽에서 주전 자리 따내기','한 팀에서 리그 두 번 우승하기','병역 면제와 유럽 진출에 도전하기'][i]}</small></span>
-        <span className="limit">{sc.deadlineSeasons}시즌</span><ChevronRight/>
-      </button>)}
-      <p className="bonus">성공하면 은퇴 점수에 900점이 더해져요.</p>
-    </section>
-  </main>;
+  return <Kickoff saved={resume} week={week} onResume={onResume} onStart={onStartCareer}
+    onDraft={handleSelectMode} onHall={()=>{setView('HOF');window.scrollTo(0,0)}}/>;
 }
 
 export function SportIcon({index}:{index:number}) {
