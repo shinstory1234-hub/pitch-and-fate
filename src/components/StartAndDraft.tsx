@@ -30,6 +30,8 @@ import {
   NATIONALITY_OPTIONS,
   POSITION_LABELS,
   SCENARIOS,
+  getRoleById,
+  getRolesForPosition,
   getStatLabels,
   statsToArray,
 } from '@/engine/worldData';
@@ -100,6 +102,7 @@ export function StartAndDraft({
   const [rerollCount, setRerollCount] = useState(0);
   const [selectedCandIdx, setSelectedCandIdx] = useState(0);
   const [focusStats, setFocusStats] = useState<[number, number]>([0, 1]);
+  const [confirmOverwrite, setConfirmOverwrite] = useState(false);
 
   const weeklyInfo = useSyncExternalStore(
     noopSubscribe,
@@ -135,6 +138,7 @@ export function StartAndDraft({
       setPosition('ST');
       setNationality('KR');
     }
+    setConfirmOverwrite(false);
     setSelectedCandIdx(0);
     setView('DRAFT');
     if (typeof window !== 'undefined') window.scrollTo(0, 0);
@@ -146,6 +150,10 @@ export function StartAndDraft({
   };
 
   const handleLaunch = () => {
+    if (savedCareer && savedCareer.phase !== 'RETIRED' && !confirmOverwrite) {
+      setConfirmOverwrite(true);
+      return;
+    }
     const career = createNewCareer({
       name: playerName.trim() || '강현우',
       nationality,
@@ -167,7 +175,7 @@ export function StartAndDraft({
         <div className="sheet-elevated">
           <div className="sheet-header">
             <div>
-              <div className="section-kicker">HALL OF FAME</div>
+              <div className="section-kicker">명예의 전당</div>
               <h1 className="sheet-title" style={{ fontSize: '1.45rem', marginTop: 4 }}>
                 <Trophy size={22} color="#facc15" /> 명예의 전당
               </h1>
@@ -193,7 +201,9 @@ export function StartAndDraft({
               </button>
             </div>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
+            <>
+              <p className="table-scroll-hint">표는 좌우로 밀어서 볼 수 있습니다.</p>
+              <div className="table-scroll">
               <table className="data-table">
                 <thead>
                   <tr>
@@ -219,7 +229,7 @@ export function StartAndDraft({
                         <span className="badge badge-muted">{e.position}</span>
                       </td>
                       <td style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)' }}>
-                        {e.seedLabel} · {e.difficulty}
+                        {e.seedLabel} · {DIFFICULTY_OPTIONS.find((d) => d.id === e.difficulty)?.label ?? e.difficulty}
                       </td>
                       <td>
                         <span className="badge badge-gold">{e.grade}</span>
@@ -238,7 +248,8 @@ export function StartAndDraft({
                   ))}
                 </tbody>
               </table>
-            </div>
+              </div>
+            </>
           )}
         </div>
       </div>
@@ -257,13 +268,13 @@ export function StartAndDraft({
           <div>
             <div className="section-kicker" style={{ color: mode === 'WEEKLY_SEED' ? 'var(--gold-bright)' : '#4ade80' }}>
               {mode === 'WEEKLY_SEED'
-                ? `WEEKLY SEED CHALLENGE · ${weeklyInfo.label}`
+                ? `주간 시드 챌린지 · ${weeklyInfo.label}`
                 : mode === 'SCENARIO'
-                  ? `SCENARIO CHALLENGE · ${scenarioDef?.title}`
-                  : 'PRO CAREER DRAFT STUDIO'}
+                  ? `시나리오 챌린지 · ${scenarioDef?.title}`
+                  : '새 커리어 만들기'}
             </div>
             <h1 style={{ fontSize: '1.55rem', fontWeight: 900, letterSpacing: '-0.025em', marginTop: 2 }}>
-              선수 생성 &amp; 스카우트 드래프트
+              선수 생성
             </h1>
           </div>
           <button id="btn-draft-back" className="btn btn-secondary btn-sm" onClick={() => setView('LANDING')}>
@@ -299,7 +310,7 @@ export function StartAndDraft({
             <div className="player-card-hero">
               <div
                 className="player-card-accent"
-                style={{ background: 'linear-gradient(90deg, #22c55e, #eab308)' }}
+                style={{ background: 'var(--pitch-bright)' }}
               />
               <div className="player-card-body">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
@@ -345,7 +356,7 @@ export function StartAndDraft({
                     <Sparkles size={13} /> 스카우트 평가
                   </div>
                   <div style={{ color: 'var(--ink-primary)', fontWeight: 600, marginTop: 3 }}>
-                    {selectedCandidate.potentialHint}
+                    {selectedCandidate.potentialHint.replace(/^스카우트 평가:\s*/, '')}
                   </div>
                   <div style={{ color: 'var(--ink-secondary)', marginTop: 4, fontSize: '0.74rem' }}>
                     집중 육성: <strong style={{ color: '#fde047' }}>{statLabels[focusStats[0]]}</strong>,{' '}
@@ -353,12 +364,30 @@ export function StartAndDraft({
                   </div>
                 </div>
 
+                {confirmOverwrite && savedCareer && (
+                  <div className="inline-warning" role="alert" style={{ marginBottom: 12 }}>
+                    <strong>기존 커리어가 삭제됩니다.</strong>
+                    <div style={{ marginTop: 4, color: 'var(--ink-secondary)' }}>
+                      {savedCareer.name} · {savedCareer.position} · 만 {savedCareer.age}세 · {savedCareer.seasonYear} 시즌 · OVR {savedCareer.ovr}
+                      {' '}기록은 새 커리어를 시작하면 되돌릴 수 없습니다.
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      style={{ marginTop: 10 }}
+                      onClick={() => setConfirmOverwrite(false)}
+                    >
+                      취소하고 기존 커리어 유지
+                    </button>
+                  </div>
+                )}
                 <button
                   id="btn-start-debut"
-                  className="btn btn-primary btn-lg btn-block"
+                  className={`btn btn-lg btn-block ${confirmOverwrite ? 'btn-danger' : 'btn-primary'}`}
                   onClick={handleLaunch}
                 >
-                  <Play size={17} fill="currentColor" /> 프로 커리어 데뷔하기
+                  <Play size={17} fill="currentColor" />{' '}
+                  {confirmOverwrite ? '기존 커리어 삭제하고 시작' : '프로 커리어 데뷔하기'}
                 </button>
               </div>
             </div>
@@ -369,7 +398,7 @@ export function StartAndDraft({
             {/* Step 1: Profile & Difficulty */}
             <section className="sheet-elevated">
               <div className="section-kicker" style={{ marginBottom: 12 }}>
-                STEP 1 · 기본 프로필 &amp; 난이도
+                1단계 · 기본 프로필과 난이도
               </div>
 
               <div className="form-grid-2" style={{ marginBottom: 14 }}>
@@ -455,7 +484,7 @@ export function StartAndDraft({
             <section className="sheet-elevated">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
                 <div>
-                  <div className="section-kicker">STEP 2 · 포지션 선택</div>
+                  <div className="section-kicker">2단계 · 포지션 선택</div>
                   <div style={{ fontSize: '0.88rem', fontWeight: 700, marginTop: 2 }}>
                     피치 위에서 원하는 포지션을 클릭하세요
                   </div>
@@ -478,7 +507,8 @@ export function StartAndDraft({
                         onClick={() => {
                           setPosition(pos);
                           setSelectedCandIdx(0);
-                          setFocusStats([0, 1]);
+                          const core = getRolesForPosition(pos)[0]?.preferredStats;
+                          if (core) setFocusStats([core[0], core[1]]);
                         }}
                       >
                         {pos}
@@ -493,7 +523,7 @@ export function StartAndDraft({
             <section className="sheet-elevated">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
                 <div>
-                  <div className="section-kicker">STEP 3 · 역할(ROLE) 스카우트 &amp; 집중 육성</div>
+                  <div className="section-kicker">3단계 · 역할 후보와 집중 육성</div>
                   <div style={{ fontSize: '0.88rem', fontWeight: 700, marginTop: 2 }}>
                     초기 역할 후보 중 1명을 선택하세요
                   </div>
@@ -521,7 +551,11 @@ export function StartAndDraft({
                       type="button"
                       className={`choice-card ${isSel ? 'selected' : ''}`}
                       style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
-                      onClick={() => setSelectedCandIdx(idx)}
+                      onClick={() => {
+                        setSelectedCandIdx(idx);
+                        const core = getRoleById(cand.roleId)?.preferredStats;
+                        if (core) setFocusStats([core[0], core[1]]);
+                      }}
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                         <strong style={{ fontSize: '0.96rem' }}>{cand.archetypeName}</strong>
@@ -627,19 +661,15 @@ export function StartAndDraft({
       <section className="hero-banner">
         <div>
           <div className="section-kicker" style={{ color: '#4ade80' }}>
-            1인 축구 커리어 전략 시뮬레이션
+            축구선수 육성 게임
           </div>
-          <h1 className="hero-h1">
-            운빨 클릭은 끝났다.
-            <br />
-            전술·계약·클러치로 쓰는 나의 축구 인생
-          </h1>
+          <h1 className="hero-h1">내 축구선수 커리어</h1>
           <p className="hero-lead">
-            구단 전술과의 궁합, 2D 빅매치 3턴 클러치, 바이아웃 계약 협상과 감독 경질 위기까지.
-            18세 신인 데뷔부터 발롱도르와 은퇴까지 매 시즌을 직접 설계하세요.
+            포지션과 역할을 고르고 시즌마다 훈련, 이적, 계약 협상을 선택하세요.
+            18세 데뷔부터 은퇴까지 한 시즌씩 진행합니다.
           </p>
 
-          <div style={{ display: 'flex', gap: 10, marginTop: 24, flexWrap: 'wrap' }}>
+          <div className="hero-actions">
             <button id="btn-new-career" className="btn btn-primary btn-lg" onClick={() => handleSelectMode('CAREER')}>
               <Play size={17} fill="currentColor" /> 새 커리어 시작
             </button>
@@ -653,25 +683,15 @@ export function StartAndDraft({
         </div>
 
         {/* Concise Matchday Pillars */}
-        <div
-          style={{
-            background: 'rgba(0, 0, 0, 0.34)',
-            border: '1px solid rgba(255, 255, 255, 0.1)',
-            borderRadius: '14px',
-            padding: '20px 22px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 13,
-          }}
-        >
+        <div className="hero-loop">
           <div className="section-kicker" style={{ color: '#4ade80' }}>
-            MATCHDAY CORE LOOP · 1시즌 2~4분
+            시즌 진행 방식 · 1시즌 2~4분
           </div>
           {[
-            { num: '01', title: '전술 궁합 (S~D)', desc: '감독 전술과 역할이 안 맞으면 빅클럽에서도 벤치행' },
-            { num: '02', title: '2D 빅매치 클러치', desc: '더비·챔스·아시안게임 결승을 3턴 확률 선택으로 돌파' },
-            { num: '03', title: '3턴 바이아웃 협상', desc: '연봉·기간·방출 조항 밀당, 언플과 FA 버티기까지' },
-            { num: '04', title: '전 포지션 공정 평가', desc: '공격수부터 수비수·GK까지 전용 스탯과 개인상 반영' },
+            { num: '1', title: '전술 궁합', desc: '팀 전술과 역할이 맞는지 보고 이적할 팀을 고릅니다' },
+            { num: '2', title: '빅매치 선택', desc: '중요한 경기에서 세 번의 선택으로 결과를 바꿉니다' },
+            { num: '3', title: '계약 협상', desc: '연봉, 계약 기간, 바이아웃, 출전 보장을 협상합니다' },
+            { num: '4', title: '포지션별 기록', desc: '공격수부터 골키퍼까지 포지션에 맞는 기록을 봅니다' },
           ].map((item) => (
             <div key={item.num} style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
               <span
@@ -699,7 +719,7 @@ export function StartAndDraft({
       <section id="scenarios-section" className="sheet-elevated">
         <div className="sheet-header">
           <div>
-            <div className="section-kicker" style={{ color: '#f87171' }}>SPECIAL CHALLENGES</div>
+            <div className="section-kicker" style={{ color: '#f87171' }}>특수 도전</div>
             <h2 className="sheet-title" style={{ marginTop: 3, fontSize: '1.18rem' }}>
               <Flame size={19} color="#ef4444" /> 특수 시나리오 챌린지 5종
             </h2>

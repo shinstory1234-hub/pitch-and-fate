@@ -45,13 +45,6 @@ export function RadarChart({
       role="img"
       aria-label="선수 능력치 육각형 차트"
     >
-      <defs>
-        <radialGradient id="radarFillGrad" cx="50%" cy="50%" r="60%">
-          <stop offset="0%" stopColor="#4ade80" stopOpacity="0.42" />
-          <stop offset="100%" stopColor="#16a34a" stopOpacity="0.18" />
-        </radialGradient>
-      </defs>
-
       {/* Concentric Hex Rings */}
       {rings.map((r) => {
         const pts = [0, 1, 2, 3, 4, 5]
@@ -91,7 +84,7 @@ export function RadarChart({
       {/* Stat Polygon */}
       <polygon
         points={polyStr}
-        fill="url(#radarFillGrad)"
+        fill="rgba(34, 197, 94, 0.22)"
         stroke="#22c55e"
         strokeWidth="2.2"
         strokeLinejoin="round"

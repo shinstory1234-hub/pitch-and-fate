@@ -15,9 +15,9 @@ const barlowCondensed = Barlow_Condensed({
 });
 
 export const metadata: Metadata = {
-  title: 'PITCH & FATE — 1인 축구선수 커리어 전략 시뮬레이션',
+  title: 'PITCH & FATE — 축구선수 커리어 게임',
   description:
-    '전술 궁합, 2D 빅매치 클러치, 3턴 바이아웃 협상, 주간 시드 챌린지로 증명하는 1인 축구선수 커리어 시뮬레이션.',
+    '포지션과 역할을 고르고, 시즌마다 훈련·이적·계약 협상을 선택해 은퇴까지 커리어를 진행하는 축구선수 육성 게임.',
 };
 
 export default function RootLayout({

@@ -37,17 +37,10 @@ export function RetiredSummaryView({ state, onStartNew }: RetiredSummaryViewProp
   return (
     <div className="shell-container stage-enter">
       {/* Legend Hero Banner */}
-      <div
-        className="hero-banner"
-        style={{
-          gridTemplateColumns: '1fr auto',
-          padding: '32px 32px',
-          marginBottom: 20,
-        }}
-      >
+      <div className="hero-banner retired-hero">
         <div>
           <div className="section-kicker" style={{ color: '#facc15' }}>
-            HALL OF FAME RETIREMENT DOSSIER · {state.seedLabel} · {state.difficulty}
+            은퇴 리포트 · {state.seedLabel} · {{ PRO: '프로', WORLD_CLASS: '월드클래스', HARDCORE: '하드코어' }[state.difficulty] ?? state.difficulty}
           </div>
           <h1 style={{ fontSize: 'clamp(1.6rem, 3vw, 2.2rem)', fontWeight: 900, marginTop: 6, color: '#ffffff' }}>
             {summary.headline}
@@ -70,10 +63,10 @@ export function RetiredSummaryView({ state, onStartNew }: RetiredSummaryViewProp
         </div>
 
         <div className="ovr-shield gold" style={{ padding: '16px 26px', minWidth: 148 }}>
-          <span className="ovr-shield-lbl" style={{ marginTop: 0, marginBottom: 4 }}>FINAL GRADE</span>
+          <span className="ovr-shield-lbl" style={{ marginTop: 0, marginBottom: 4 }}>최종 등급</span>
           <span className="ovr-shield-val" style={{ fontSize: '3.2rem' }}>{summary.grade}</span>
           <span className="display-num" style={{ fontSize: '1.05rem', fontWeight: 800, color: '#ffffff', marginTop: 4 }}>
-            {summary.careerScore.toLocaleString()} PTS
+            {summary.careerScore.toLocaleString()}점
           </span>
         </div>
       </div>
@@ -112,7 +105,7 @@ export function RetiredSummaryView({ state, onStartNew }: RetiredSummaryViewProp
             </div>
           </div>
 
-          <div className="section-kicker" style={{ marginBottom: 8 }}>CAREER JOURNEY</div>
+          <div className="section-kicker" style={{ marginBottom: 8 }}>거쳐간 구단</div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
             {summary.clubsPlayed.map((c, idx) => (
               <React.Fragment key={`${c}-${idx}`}>
@@ -126,7 +119,7 @@ export function RetiredSummaryView({ state, onStartNew }: RetiredSummaryViewProp
         </div>
 
         <div className="sheet-elevated" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-          <div className="section-kicker" style={{ marginBottom: 8 }}>FINAL ATTRIBUTES</div>
+          <div className="section-kicker" style={{ marginBottom: 8 }}>최종 능력치</div>
           <RadarChart position={state.position} stats={state.stats} size={255} />
         </div>
       </div>

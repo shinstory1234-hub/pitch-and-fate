@@ -36,14 +36,17 @@ export function NegotiationView({
   const [years, setYears] = useState<number>(neg.askedYears);
   const [buyout, setBuyout] = useState<number>(neg.askedBuyout);
   const [role, setRole] = useState<SquadRole>(neg.askedRole);
+  const [confirmCancel, setConfirmCancel] = useState(false);
 
   const minWage = Math.max(0.5, Number((neg.offer.baseWage * 0.7).toFixed(1)));
   const maxWage = Number((neg.offer.baseWage * 1.6).toFixed(1));
   const minBuyout = neg.offer.isLoan ? 0 : Math.max(5, Math.round(neg.offer.buyout * 0.45));
   const maxBuyout = neg.offer.isLoan ? 0 : Math.round(neg.offer.buyout * 1.6);
 
-  const wageDiff = Number((wage - neg.offer.baseWage).toFixed(1));
-  const buyoutDiff = buyout - neg.offer.buyout;
+  const displayWage = Math.round(wage * 10) / 10;
+  const displayBuyout = Math.round(buyout);
+  const wageDiff = Number((displayWage - neg.offer.baseWage).toFixed(1));
+  const buyoutDiff = displayBuyout - neg.offer.buyout;
 
   return (
     <div className="sheet-elevated stage-enter" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
@@ -55,7 +58,7 @@ export function NegotiationView({
           </div>
           <div>
             <div className="section-kicker" style={{ color: '#4ade80' }}>
-              {neg.isRenewal ? 'CONTRACT RENEWAL' : neg.offer.isLoan ? 'LOAN NEGOTIATION' : 'TRANSFER NEGOTIATION'}
+              {neg.isRenewal ? '재계약 협상' : neg.offer.isLoan ? '임대 협상' : '이적 협상'}
             </div>
             <h2 style={{ fontSize: '1.26rem', fontWeight: 900, marginTop: 2 }}>
               {club.name} 계약 협상 테이블
@@ -113,7 +116,11 @@ export function NegotiationView({
         <div style={{ fontWeight: 800, fontSize: '0.86rem', display: 'flex', alignItems: 'center', gap: 6 }}>
           <Briefcase size={15} /> {club.name} 단장
         </div>
-        <p style={{ fontSize: '0.88rem', marginTop: 5, color: 'var(--ink-primary)' }}>{neg.lastFeedback}</p>
+        <p style={{ fontSize: '0.88rem', marginTop: 5, color: 'var(--ink-primary)' }}>
+          {neg.offer.isLoan && neg.lastFeedback.includes('바이아웃')
+            ? '상대 구단 단장이 임대 제안서를 건넸습니다. 연봉과 출전 보장을 조율해 보세요.'
+            : neg.lastFeedback}
+        </p>
       </div>
 
       {neg.status === 'ACTIVE' ? (
@@ -139,7 +146,7 @@ export function NegotiationView({
                     </span>
                   )}
                   <strong className="display-num" style={{ fontSize: '1.4rem', color: '#4ade80' }}>
-                    {wage.toFixed(1)}억
+                    {displayWage.toFixed(1)}억
                   </strong>
                 </div>
               </div>
@@ -149,7 +156,7 @@ export function NegotiationView({
                 min={minWage}
                 max={maxWage}
                 step={0.1}
-                value={wage}
+                value={displayWage}
                 onChange={(e) => setWage(Number(e.target.value))}
               />
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.73rem', color: 'var(--ink-tertiary)', marginTop: 6 }}>
@@ -181,7 +188,9 @@ export function NegotiationView({
                 ))}
               </div>
               <div style={{ fontSize: '0.73rem', color: 'var(--ink-tertiary)', marginTop: 7 }}>
-                초안 {neg.offer.years}년 · 짧은 계약은 스텝업에 유리하나 구단이 꺼립니다.
+                {neg.offer.isLoan
+                  ? '임대 기간은 1년 고정입니다. 바이아웃 조항은 임대 계약에 적용되지 않으므로 연봉과 출전 보장만 협상합니다.'
+                  : `초안 ${neg.offer.years}년 · 짧은 계약은 스텝업에 유리하나 구단이 꺼립니다.`}
               </div>
             </div>
 
@@ -199,7 +208,7 @@ export function NegotiationView({
                       </span>
                     )}
                     <strong className="display-num" style={{ fontSize: '1.4rem', color: 'var(--gold-bright)' }}>
-                      {buyout === 0 ? '없음' : `${buyout}억`}
+                      {displayBuyout === 0 ? '없음' : `${displayBuyout}억`}
                     </strong>
                   </div>
                 </div>
@@ -208,12 +217,17 @@ export function NegotiationView({
                   className="pro-slider gold"
                   min={minBuyout}
                   max={maxBuyout}
-                  step={5}
-                  value={buyout}
+                  step={1}
+                  value={displayBuyout}
                   onChange={(e) => setBuyout(Number(e.target.value))}
                 />
-                <div style={{ fontSize: '0.73rem', color: 'var(--ink-tertiary)', marginTop: 6 }}>
-                  낮출수록 빅클럽 탈출이 쉬워집니다 (구단 초안 {neg.offer.buyout}억).
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.73rem', color: 'var(--ink-tertiary)', marginTop: 6 }}>
+                  <span>최소 {minBuyout}억</span>
+                  <span>구단 초안 {neg.offer.buyout}억</span>
+                  <span>최대 {maxBuyout}억</span>
+                </div>
+                <div style={{ fontSize: '0.73rem', color: 'var(--ink-tertiary)', marginTop: 4 }}>
+                  낮출수록 빅클럽 탈출이 쉬워집니다.
                 </div>
               </div>
             )}
@@ -246,19 +260,35 @@ export function NegotiationView({
               id="btn-submit-negotiation"
               className="btn btn-primary btn-lg"
               style={{ flex: 2 }}
-              onClick={() => onSubmitRound(wage, years, buyout, role)}
+              onClick={() => onSubmitRound(displayWage, years, displayBuyout, role)}
             >
               <Check size={17} /> 이 조건으로 역제안 / 서명 요청
             </button>
             <button
               id="btn-cancel-negotiation"
-              className="btn btn-secondary btn-lg"
+              className={`btn btn-lg ${confirmCancel ? 'btn-danger' : 'btn-secondary'}`}
               style={{ flex: 1 }}
-              onClick={onFinalize}
+              onClick={() => (confirmCancel ? onFinalize() : setConfirmCancel(true))}
             >
-              <X size={16} /> 협상 중단
+              <X size={16} /> {confirmCancel ? '제안 포기 확정' : '협상 중단'}
             </button>
           </div>
+          {confirmCancel && (
+            <div className="inline-warning" role="alert">
+              <strong>협상을 중단하면 이 제안은 사라집니다.</strong>
+              <span style={{ color: 'var(--ink-secondary)' }}>
+                {' '}다시 협상하려면 제안 목록으로 돌아가야 하며, 같은 제안이 다시 온다는 보장은 없습니다.
+              </span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                style={{ marginLeft: 10 }}
+                onClick={() => setConfirmCancel(false)}
+              >
+                계속 협상하기
+              </button>
+            </div>
+          )}
         </>
       ) : (
         <button id="btn-complete-negotiation" className="btn btn-primary btn-lg btn-block" onClick={onFinalize}>

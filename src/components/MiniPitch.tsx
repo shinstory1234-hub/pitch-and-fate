@@ -32,7 +32,6 @@ export function MiniPitch({
         overflow: 'hidden',
         border: '1px solid rgba(255, 255, 255, 0.16)',
         background: '#0d3b24',
-        boxShadow: 'inset 0 0 28px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35)',
       }}
     >
       <svg
@@ -42,13 +41,6 @@ export function MiniPitch({
         role="img"
         aria-label="빅매치 2D 전술 상황판"
       >
-        <defs>
-          <radialGradient id="pitchFloodlight" cx="50%" cy="45%" r="65%">
-            <stop offset="0%" stopColor="rgba(255,255,255,0.08)" />
-            <stop offset="100%" stopColor="rgba(0,0,0,0.34)" />
-          </radialGradient>
-        </defs>
-
         {/* Turf Stripes */}
         {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
           <rect
@@ -60,9 +52,6 @@ export function MiniPitch({
             fill={i % 2 === 0 ? '#155433' : '#11482b'}
           />
         ))}
-
-        {/* Stadium Floodlight Vignette */}
-        <rect x="0" y="0" width="420" height="230" fill="url(#pitchFloodlight)" />
 
         {/* Pitch Outer Lines */}
         <rect
@@ -151,7 +140,7 @@ export function MiniPitch({
                   fontWeight="900"
                   fill="#09120e"
                 >
-                  ME
+                  나
                 </text>
               </g>
             );
