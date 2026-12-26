@@ -17,7 +17,7 @@ interface NegotiationViewProps {
 }
 
 const ROLE_LABELS: Record<SquadRole, string> = {
-  KEY: '핵심 선수 (확고한 주전)',
+  KEY: '핵심 주전',
   STARTER: '주전 보장',
   ROTATION: '로테이션',
   BENCH: '후보 / 백업',
@@ -42,88 +42,128 @@ export function NegotiationView({
   const minBuyout = neg.offer.isLoan ? 0 : Math.max(5, Math.round(neg.offer.buyout * 0.45));
   const maxBuyout = neg.offer.isLoan ? 0 : Math.round(neg.offer.buyout * 1.6);
 
+  const wageDiff = Number((wage - neg.offer.baseWage).toFixed(1));
+  const buyoutDiff = buyout - neg.offer.buyout;
+
   return (
-    <div className="sheet-elevated" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div className="sheet-elevated stage-enter" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      {/* Boardroom Header */}
       <div className="sheet-header" style={{ marginBottom: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 13 }}>
           <div className="club-crest" style={{ background: club.primaryColor, color: '#ffffff' }}>
             {club.shortName}
           </div>
           <div>
-            <div className="section-kicker">
+            <div className="section-kicker" style={{ color: '#4ade80' }}>
               {neg.isRenewal ? 'CONTRACT RENEWAL' : neg.offer.isLoan ? 'LOAN NEGOTIATION' : 'TRANSFER NEGOTIATION'}
             </div>
-            <h2 style={{ fontSize: '1.22rem', fontWeight: 900 }}>
+            <h2 style={{ fontSize: '1.26rem', fontWeight: 900, marginTop: 2 }}>
               {club.name} 계약 협상 테이블
             </h2>
-            <div style={{ fontSize: '0.8rem', color: 'var(--ink-secondary)' }}>
-              {league.name} · 전술 [{TACTIC_INFO[club.tactic].short}] · 내 역할 궁합{' '}
-              <strong>{COMPAT_META[neg.offer.compatGrade].label}</strong>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 5 }}>
+              <span className="badge badge-muted">{league.name}</span>
+              <span className="badge badge-muted">전술: {TACTIC_INFO[club.tactic].short}</span>
+              <span
+                className={`badge ${
+                  neg.offer.compatGrade === 'S' || neg.offer.compatGrade === 'A'
+                    ? 'badge-green'
+                    : neg.offer.compatGrade === 'B'
+                      ? 'badge-blue'
+                      : 'badge-red'
+                }`}
+              >
+                궁합 {COMPAT_META[neg.offer.compatGrade].label}
+              </span>
             </div>
           </div>
         </div>
 
-        {/* Patience Meter */}
-        <div style={{ textAlign: 'right' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--ink-secondary)', marginBottom: 4 }}>
-            구단 인내심 ({neg.patience}/{neg.maxPatience}턴)
+        {/* Patience Indicator */}
+        <div
+          style={{
+            padding: '10px 14px',
+            borderRadius: 10,
+            background: 'rgba(0, 0, 0, 0.28)',
+            border: '1px solid var(--border-subtle)',
+            textAlign: 'right',
+          }}
+        >
+          <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--ink-secondary)', marginBottom: 5 }}>
+            구단 인내심 ({neg.patience} / {neg.maxPatience})
           </div>
-          <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
+          <div style={{ display: 'flex', gap: 5, justifyContent: 'flex-end' }}>
             {Array.from({ length: neg.maxPatience }).map((_, i) => (
               <Heart
                 key={i}
-                size={16}
-                fill={i < neg.patience ? '#b2282f' : 'transparent'}
-                color={i < neg.patience ? '#b2282f' : '#c0bbb0'}
+                size={17}
+                fill={i < neg.patience ? '#ef4444' : 'transparent'}
+                color={i < neg.patience ? '#ef4444' : 'rgba(255,255,255,0.2)'}
               />
             ))}
           </div>
         </div>
       </div>
 
-      {/* Director Feedback */}
+      {/* Director Feedback Bubble */}
       <div
         className={`diag-item ${
           neg.status === 'WALKED_AWAY' ? 'danger' : neg.status === 'ACCEPTED' ? '' : 'warn'
         }`}
       >
-        <div style={{ fontWeight: 800, fontSize: '0.88rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div style={{ fontWeight: 800, fontSize: '0.86rem', display: 'flex', alignItems: 'center', gap: 6 }}>
           <Briefcase size={15} /> {club.name} 단장
         </div>
-        <p style={{ fontSize: '0.85rem', marginTop: 4 }}>{neg.lastFeedback}</p>
+        <p style={{ fontSize: '0.88rem', marginTop: 5, color: 'var(--ink-primary)' }}>{neg.lastFeedback}</p>
       </div>
 
       {neg.status === 'ACTIVE' ? (
         <>
-          <div className="form-grid-2">
+          <div
+            className="form-grid-2"
+            style={{
+              padding: '16px 18px',
+              borderRadius: 12,
+              background: 'rgba(0, 0, 0, 0.22)',
+              border: '1px solid var(--border-subtle)',
+              gap: 20,
+            }}
+          >
             {/* Wage */}
-            <div className="sheet" style={{ padding: '14px 16px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                <span style={{ fontWeight: 700, fontSize: '0.86rem' }}>희망 연봉</span>
-                <strong className="display-num" style={{ fontSize: '1.2rem', color: 'var(--pitch-green)' }}>
-                  {wage.toFixed(1)}억 / 시즌
-                </strong>
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
+                <span style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--ink-secondary)' }}>희망 연봉</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  {wageDiff !== 0 && (
+                    <span className={`badge num ${wageDiff > 0 ? 'badge-amber' : 'badge-green'}`}>
+                      {wageDiff > 0 ? `+${wageDiff}억` : `${wageDiff}억`}
+                    </span>
+                  )}
+                  <strong className="display-num" style={{ fontSize: '1.4rem', color: '#4ade80' }}>
+                    {wage.toFixed(1)}억
+                  </strong>
+                </div>
               </div>
               <input
                 type="range"
+                className="pro-slider"
                 min={minWage}
                 max={maxWage}
                 step={0.1}
                 value={wage}
                 onChange={(e) => setWage(Number(e.target.value))}
-                style={{ width: '100%' }}
               />
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', color: 'var(--ink-tertiary)' }}>
-                <span>구단 초안: {neg.offer.baseWage}억</span>
-                <span>최대: {maxWage}억</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.73rem', color: 'var(--ink-tertiary)', marginTop: 6 }}>
+                <span>최소 {minWage}억</span>
+                <span>구단 초안 {neg.offer.baseWage}억</span>
+                <span>최대 {maxWage}억</span>
               </div>
             </div>
 
             {/* Years */}
-            <div className="sheet" style={{ padding: '14px 16px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                <span style={{ fontWeight: 700, fontSize: '0.86rem' }}>계약 기간</span>
-                <strong className="display-num" style={{ fontSize: '1.2rem' }}>
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
+                <span style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--ink-secondary)' }}>계약 기간</span>
+                <strong className="display-num" style={{ fontSize: '1.4rem' }}>
                   {years}년
                 </strong>
               </div>
@@ -140,39 +180,51 @@ export function NegotiationView({
                   </button>
                 ))}
               </div>
-              <div style={{ fontSize: '0.74rem', color: 'var(--ink-tertiary)', marginTop: 6 }}>
-                짧은 계약은 스텝업에 유리하지만 구단이 꺼립니다.
+              <div style={{ fontSize: '0.73rem', color: 'var(--ink-tertiary)', marginTop: 7 }}>
+                초안 {neg.offer.years}년 · 짧은 계약은 스텝업에 유리하나 구단이 꺼립니다.
               </div>
             </div>
 
             {/* Buyout Clause */}
             {!neg.offer.isLoan && (
-              <div className="sheet" style={{ padding: '14px 16px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                  <span style={{ fontWeight: 700, fontSize: '0.86rem' }}>바이아웃 (방출 조항)</span>
-                  <strong className="display-num" style={{ fontSize: '1.2rem', color: 'var(--amber)' }}>
-                    {buyout === 0 ? '없음' : `${buyout}억`}
-                  </strong>
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
+                  <span style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--ink-secondary)' }}>
+                    바이아웃 (방출 조항)
+                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    {buyoutDiff !== 0 && (
+                      <span className={`badge num ${buyoutDiff < 0 ? 'badge-amber' : 'badge-green'}`}>
+                        {buyoutDiff > 0 ? `+${buyoutDiff}억` : `${buyoutDiff}억`}
+                      </span>
+                    )}
+                    <strong className="display-num" style={{ fontSize: '1.4rem', color: 'var(--gold-bright)' }}>
+                      {buyout === 0 ? '없음' : `${buyout}억`}
+                    </strong>
+                  </div>
                 </div>
                 <input
                   type="range"
+                  className="pro-slider gold"
                   min={minBuyout}
                   max={maxBuyout}
                   step={5}
                   value={buyout}
                   onChange={(e) => setBuyout(Number(e.target.value))}
-                  style={{ width: '100%' }}
                 />
-                <div style={{ fontSize: '0.74rem', color: 'var(--ink-tertiary)', marginTop: 4 }}>
-                  바이아웃을 낮출수록 빅클럽 탈출이 쉬워집니다 (초안 {neg.offer.buyout}억).
+                <div style={{ fontSize: '0.73rem', color: 'var(--ink-tertiary)', marginTop: 6 }}>
+                  낮출수록 빅클럽 탈출이 쉬워집니다 (구단 초안 {neg.offer.buyout}억).
                 </div>
               </div>
             )}
 
             {/* Squad Role */}
-            <div className="sheet" style={{ padding: '14px 16px' }}>
-              <div style={{ fontWeight: 700, fontSize: '0.86rem', marginBottom: 8 }}>
-                출전 보장 등급
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
+                <span style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--ink-secondary)' }}>출전 보장 등급</span>
+                <span style={{ fontSize: '0.74rem', color: 'var(--ink-tertiary)' }}>
+                  초안: {ROLE_LABELS[neg.offer.squadRole]}
+                </span>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
                 {(['KEY', 'STARTER', 'ROTATION', 'BENCH'] as SquadRole[]).map((r) => (
@@ -182,12 +234,9 @@ export function NegotiationView({
                     className={`btn btn-sm ${role === r ? 'btn-primary' : 'btn-secondary'}`}
                     onClick={() => setRole(r)}
                   >
-                    {ROLE_LABELS[r].split(' ')[0]}
+                    {ROLE_LABELS[r]}
                   </button>
                 ))}
-              </div>
-              <div style={{ fontSize: '0.74rem', color: 'var(--ink-tertiary)', marginTop: 6 }}>
-                초안 제안: {ROLE_LABELS[neg.offer.squadRole]}
               </div>
             </div>
           </div>
@@ -195,24 +244,24 @@ export function NegotiationView({
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button
               id="btn-submit-negotiation"
-              className="btn btn-primary"
+              className="btn btn-primary btn-lg"
               style={{ flex: 2 }}
               onClick={() => onSubmitRound(wage, years, buyout, role)}
             >
-              <Check size={16} /> 이 조건으로 역제안 / 서명 요청
+              <Check size={17} /> 이 조건으로 역제안 / 서명 요청
             </button>
             <button
               id="btn-cancel-negotiation"
-              className="btn btn-secondary"
+              className="btn btn-secondary btn-lg"
               style={{ flex: 1 }}
               onClick={onFinalize}
             >
-              <X size={16} /> 협상 중단하고 돌아가기
+              <X size={16} /> 협상 중단
             </button>
           </div>
         </>
       ) : (
-        <button id="btn-complete-negotiation" className="btn btn-primary btn-block" onClick={onFinalize}>
+        <button id="btn-complete-negotiation" className="btn btn-primary btn-lg btn-block" onClick={onFinalize}>
           {neg.status === 'ACCEPTED' ? '계약서 최종 서명 완료 · 다음으로' : '이적 시장으로 돌아가기'}
         </button>
       )}
