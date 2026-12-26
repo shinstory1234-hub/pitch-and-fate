@@ -72,6 +72,12 @@ export function RetiredSummaryView({ state, onStartNew }: RetiredSummaryViewProp
       </div>
 
       {/* Career Numbers & Final Radar */}
+      <details className="sheet more" style={{marginBottom:16}}>
+        <summary>은퇴 점수와 등급 기준</summary>
+        <p>최고 OVR × 14, 출전 × 2.2, 수상 × 260, 우승 × 320, 발롱도르 추가 1,200점, 시나리오 성공 900점</p>
+        <p>공격수는 골당 7점과 도움당 5점, 미드필더는 골당 8점과 도움당 9점, 수비수와 골키퍼는 무실점 경기당 16점을 더합니다. 난이도 배율은 프로 1배, 월드클래스 1.15배, 하드코어 1.45배입니다.</p>
+        <p>S+ 9,700점 / S 7,400점 / A+ 5,700점 / A 4,250점 / B 2,900점 / C 1,550점 / 그 미만 D. 발롱도르 1회는 최소 S, 2회 이상은 S+입니다.</p>
+      </details>
       <div className="form-grid-2" style={{ marginBottom: 20 }}>
         <div className="sheet-elevated">
           <div className="sheet-header">
@@ -85,7 +91,7 @@ export function RetiredSummaryView({ state, onStartNew }: RetiredSummaryViewProp
             </div>
             <div className="stat-mini-cell">
               <span className="stat-mini-label">최고 OVR</span>
-              <span className="stat-mini-val" style={{ color: '#4ade80' }}>{summary.peakOvr}</span>
+              <span className="stat-mini-val" style={{ color: '#63eac4' }}>{summary.peakOvr}</span>
             </div>
             <div className="stat-mini-cell">
               <span className="stat-mini-label">총 우승</span>
@@ -145,7 +151,7 @@ export function RetiredSummaryView({ state, onStartNew }: RetiredSummaryViewProp
 
         <div className="sheet">
           <div className="sheet-title" style={{ marginBottom: 12 }}>
-            <Award size={17} color="#4ade80" /> 개인 수상 ({state.awards.length})
+            <Award size={17} color="#63eac4" /> 개인 수상 ({state.awards.length})
           </div>
           {state.awards.length === 0 ? (
             <p style={{ fontSize: '0.84rem', color: 'var(--ink-tertiary)' }}>주요 개인 수상 기록이 없습니다.</p>
@@ -163,7 +169,7 @@ export function RetiredSummaryView({ state, onStartNew }: RetiredSummaryViewProp
 
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         <button id="btn-copy-share" className="btn btn-secondary btn-lg" onClick={handleCopy}>
-          {copied ? <Check size={17} color="#4ade80" /> : <Copy size={17} />}
+          {copied ? <Check size={17} color="#63eac4" /> : <Copy size={17} />}
           {copied ? '커리어 카드 복사 완료!' : `커리어 카드 복사 (${summary.shareCode})`}
         </button>
         <button id="btn-start-another" className="btn btn-primary btn-lg" onClick={onStartNew}>

@@ -1,3 +1,4 @@
+import { identity } from './strategy';
 import { SeededRng } from './prng';
 import {
   CareerState,
@@ -99,7 +100,7 @@ export function generateCrisisEvent(state: CareerState, rng: SeededRng): CrisisE
         {
           id: 'decline_focus',
           label: '정중히 사양하고 기본기 집중 훈련',
-          effectHint: '집중 육성 스탯 +2 확정',
+          effectHint: '집중 육성 두 능력치 +1씩',
           riskHint: '특성 슬롯 미사용',
         },
       ],
@@ -111,15 +112,15 @@ export function generateCrisisEvent(state: CareerState, rng: SeededRng): CrisisE
     return {
       id: `crisis_fin_${state.seasonYear}_${state.half}`,
       category: 'FINANCE',
-      title: `${club.name} 재정 페어플레이 위기 — 주급 삭감 요청`,
+      title: `${club.name} 재정 페어플레이 위기 — 연봉 삭감 요청`,
       description: `구단이 중계권·스폰서 차질로 심각한 현금난에 빠졌습니다. 이사회가 고연봉자인 당신에게 잔여 계약 연봉 20% 삭감을 요청했습니다.`,
       payload: { wageCutRatio: 0.2 },
       options: [
         {
           id: 'accept_cut',
           label: '구단을 위해 연봉 20% 자진 삭감 수용',
-          effectHint: '신뢰도 +18, 팬덤·명성 +6, 방출 면제',
-          riskHint: '연봉 20% 영구 삭감',
+          effectHint: '신뢰도 +18, 명성 +6',
+          riskHint: '이번 계약 연봉 20% 삭감',
         },
         {
           id: 'reject_cut',
@@ -165,8 +166,8 @@ export function generateCrisisEvent(state: CareerState, rng: SeededRng): CrisisE
       {
         id: 'confident_quote',
         label: '"경기력으로 입을 닫게 하겠다" 강한 자신감 표출',
-        effectHint: '폼 +1, 명성 +5 (성공 시 대폭 상승)',
-        riskHint: '후반기 부진 시 신뢰도 -10 역풍',
+        effectHint: '폼 +1, 명성 +5',
+        riskHint: '후반기 평점 6.5 미만 시 신뢰 -10',
       },
       {
         id: 'humble_team',
@@ -197,33 +198,31 @@ export function generateTransferOffers(
   const currentLeague = LEAGUES[currentClub.leagueId];
   const allClubs = Object.values(state.clubs).filter((c) => c.id !== currentClub.id);
 
-  // Target OVR range boosted by reputation and agent tier
-  const agentBoost = state.staff.agent * 2.5;
-  const effectiveScore = state.ovr + (state.reputation - 50) * 0.14 + agentBoost;
-
-  const eligible = allClubs.filter((c) => {
-    const diff = c.avgOvr - effectiveScore;
-    if (state.age <= 21) return diff >= -10 && diff <= 11;
-    return diff >= -9 && diff <= 7;
-  });
-
-  const pool = eligible.length >= 3 ? eligible : allClubs;
-  const offerCount = isWinter ? rng.int(1, 2) : rng.int(2, 4);
-  const picked: typeof allClubs = [];
-  const usedIds = new Set<string>();
-
-  for (let i = 0; i < offerCount * 3 && picked.length < offerCount; i++) {
-    const candidate = rng.pick(pool);
-    if (!usedIds.has(candidate.id)) {
-      usedIds.add(candidate.id);
-      picked.push(candidate);
-    }
+  const last = state.history.at(-1);
+  const rating = isWinter ? state.currentHalfRatingSum / Math.max(1,state.currentHalfApps)
+    : last?.avgRating ?? 6.5;
+  const performance = Math.round((rating-6.65)*3) + (!isWinter && last && last.leagueFinish<=3 ? 1 : 0);
+  const interest = performance + state.staff.agent + (state.marketBoost??0)
+    + (state.contract.yearsLeft===0 ? 2 : 0) - Math.max(0,state.contract.yearsLeft-1)
+    + (isWinter && state.winterActionUsed ? 4 : 0);
+  const ceiling = state.ovr + Math.min(11, Math.max(2, (state.age<=21?7:5)
+    + (state.reputation-40)*.08 + interest));
+  const recentMove = isWinter && state.history.length>0 && !state.seasonsAtClub;
+  if(recentMove && !state.winterActionUsed) return [];
+  const eligible = allClubs.filter(c=>c.avgOvr>=state.ovr-12 && c.avgOvr<=ceiling);
+  const wantsLoan = isWinter && (state.currentHalfStarts<7 || state.trust<35);
+  const count = Math.max(0,Math.min(isWinter?2:4,
+    (isWinter ? (wantsLoan?1:0) : 2) + Math.floor((interest+rng.int(-1,2))/2)));
+  // For a busy market, include a step up and an alternative with more playing time.
+  const ranked = eligible.map(c=>({c,score:rng.float(0,10)+c.avgOvr*.45}))
+    .sort((a,b)=>b.score-a.score).map(x=>x.c);
+  if(count>1){
+    const first=ranked[0];
+    const alternative=ranked.findIndex(c=>c!==first && c.avgOvr<=state.ovr+1 && c.tactic!==first.tactic);
+    if(alternative>1) ranked.splice(1,0,...ranked.splice(alternative,1));
   }
-
-  const contractLocked =
-    state.contract.yearsLeft > 1 &&
-    state.trust >= 38 &&
-    !state.contract.isLoan;
+  const picked = ranked.slice(0,count);
+  const contractLocked = state.contract.yearsLeft>1 && !state.contract.isLoan;
 
   return picked.map((club, idx) => {
     const league = LEAGUES[club.leagueId];
@@ -234,10 +233,7 @@ export function generateTransferOffers(
     else if (gap >= -5) squadRole = 'ROTATION';
     else squadRole = 'BENCH';
 
-    const isLoan =
-      (isWinter && gap <= -2 && state.age <= 24) ||
-      (state.trust < 35 && idx === picked.length - 1 && rng.chance(0.45));
-
+    const isLoan = isWinter && wantsLoan && gap>=-4 && !state.winterActionUsed;
     const roleWageMult =
       squadRole === 'KEY' ? 1.35 : squadRole === 'STARTER' ? 1.05 : squadRole === 'ROTATION' ? 0.78 : 0.6;
     const baseWage = Math.max(
@@ -254,7 +250,7 @@ export function generateTransferOffers(
     );
 
     const years = isLoan ? 1 : rng.int(2, 4);
-    const transferFee = isLoan
+    const valuation = isLoan
       ? 0
       : Math.max(
           2,
@@ -266,6 +262,7 @@ export function generateTransferOffers(
           )
         );
 
+    let transferFee = state.contract.yearsLeft ? valuation : 0;
     // Contract Lock / Buyout Enforcement!
     let blockedByClub = false;
     let blockReason: string | undefined;
@@ -274,6 +271,7 @@ export function generateTransferOffers(
         state.contract.buyout > 0 &&
         club.financeTier * 260 >= state.contract.buyout &&
         transferFee * 1.35 >= state.contract.buyout;
+      if (clubCanPayBuyout) transferFee = state.contract.buyout;
       if (state.contract.buyout === 0) {
         // No buyout clause: current club blocks transfer unless massive overpay or player forced exit
         if (club.reputation <= currentClub.reputation + 8) {
@@ -286,7 +284,7 @@ export function generateTransferOffers(
       }
     }
 
-    const buyout = isLoan ? 0 : Math.round(transferFee * rng.float(1.4, 2.2));
+    const buyout = isLoan ? 0 : Math.max(5,Math.round(valuation * rng.float(1.2, 1.8)));
     const compatGrade = getEffectiveCompatibility(state.roleId, club.tactic, state.traits);
 
     return {
@@ -327,69 +325,41 @@ export function startNegotiation(
   };
 }
 
+export function terms(state: CareerState, wage:number, years:number, buyout:number, role:SquadRole) {
+  const neg=state.activeNegotiation!;
+  const { offer } = neg;
+  const club=state.clubs[offer.clubId];
+  const ranks:SquadRole[]=['BENCH','ROTATION','STARTER','KEY'];
+  const pay = (wage/offer.baseWage-1)*100;
+  const duration = (offer.years-years)*8;
+  const release = offer.buyout ? (1-buyout/offer.buyout)*38 : 0;
+  const promise = (ranks.indexOf(role)-ranks.indexOf(offer.squadRole))*24;
+  const demand = Math.round(pay+duration+release+promise);
+  const limit = Math.max(0,Math.round(10+(identity(state,'SCOUT').earned?6:0)+state.staff.agent*5+Math.min(12,Math.max(0,state.ovr-club.avgOvr))+
+    (state.reputation>75?6:0)-(state.trust<30 && neg.isRenewal?10:0)));
+  const excess = demand-limit;
+  const reason = [['연봉',pay],['계약 기간',duration],['바이아웃',release],['출전 약속',promise]]
+    .sort((a,b)=>Number(b[1])-Number(a[1]))[0][0];
+  return {demand,limit,excess,reason};
+}
+
 export function submitNegotiationRound(
-  state: CareerState,
-  askedWage: number,
-  askedYears: number,
-  askedBuyout: number,
-  askedRole: SquadRole,
-  rng: SeededRng
-): NegotiationState {
-  const neg = structuredClone(state.activeNegotiation!);
-  const offer = neg.offer;
-  const club = state.clubs[offer.clubId];
-
-  const roleOrder: SquadRole[] = ['BENCH', 'ROTATION', 'STARTER', 'KEY'];
-  const roleStepDiff = roleOrder.indexOf(askedRole) - roleOrder.indexOf(offer.squadRole);
-
-  // Calculate demand pressure score (0 = base offer, higher = harder for club to accept)
-  const wageRatio = askedWage / Math.max(0.5, offer.baseWage);
-  let pressure = 0;
-  pressure += Math.max(0, (wageRatio - 1) * 115); // +20% wage => +23 pressure
-  if (askedYears < offer.years) pressure += (offer.years - askedYears) * 10; // shorter deal hurts club
-  if (askedBuyout > 0 && offer.buyout > 0 && askedBuyout < offer.buyout) {
-    const buyoutDiscount = (offer.buyout - askedBuyout) / offer.buyout;
-    pressure += buyoutDiscount * 48; // low buyout is huge demand
-  }
-  if (roleStepDiff > 0) pressure += roleStepDiff * 24;
-
-  // Player leverage reduces pressure!
-  const leverage =
-    state.staff.agent * 9 +
-    Math.max(0, state.ovr - club.avgOvr) * 2.4 +
-    (state.reputation > 75 ? 8 : 0) -
-    (state.trust < 30 && neg.isRenewal ? 12 : 0);
-
-  const netDifficulty = pressure - leverage;
-  const acceptProb = Math.max(0.05, Math.min(0.97, 0.86 - netDifficulty * 0.015));
-
-  neg.askedWage = Number(askedWage.toFixed(1));
-  neg.askedYears = askedYears;
-  neg.askedBuyout = Math.round(askedBuyout);
-  neg.askedRole = askedRole;
-
-  if (rng.chance(acceptProb)) {
-    neg.status = 'ACCEPTED';
-    neg.lastFeedback = `${club.name} 단장이 조건을 수락했습니다! 계약서에 서명합니다.`;
-  } else {
-    neg.patience -= 1;
-    if (neg.patience <= 0) {
-      neg.status = 'WALKED_AWAY';
-      neg.lastFeedback = `${club.name} 측이 과도한 요구에 협상 결렬을 선언하고 자리를 떴습니다.`;
-    } else {
-      const reasons: string[] = [];
-      if (wageRatio > 1.15) reasons.push('연봉 요구치가 구단 상한선을 넘습니다');
-      if (askedBuyout > 0 && offer.buyout > 0 && askedBuyout < offer.buyout * 0.8) {
-        reasons.push('바이아웃 금액이 너무 낮아 구단 리스크가 큽니다');
-      }
-      if (roleStepDiff > 0) reasons.push('요구하신 출전 등급을 보장하기 어렵습니다');
-      if (askedYears < offer.years) reasons.push('계약 기간이 너무 짧습니다');
-      neg.lastFeedback =
-        reasons.length > 0
-          ? `구단 반응: "${reasons.join(', ')}. 조금만 양보해 주시죠." (남은 인내심 ${neg.patience}턴)`
-          : `구단 반응: "조건이 아쉽습니다. 다시 한 번 조정해 보시죠." (남은 인내심 ${neg.patience}턴)`;
+  state:CareerState, askedWage:number, askedYears:number, askedBuyout:number, askedRole:SquadRole
+):NegotiationState {
+  const neg=structuredClone(state.activeNegotiation!);
+  if(neg.status!=='ACTIVE') return neg;
+  const {excess,reason}=terms(state,askedWage,askedYears,askedBuyout,askedRole);
+  Object.assign(neg,{askedWage,askedYears,askedBuyout,askedRole});
+  if(excess<=0){
+    neg.status='ACCEPTED';
+    neg.lastFeedback=`${state.clubs[neg.offer.clubId].name}에서 최종 조건을 수락했습니다.`;
+  }else{
+    neg.patience--;
+    neg.lastFeedback=`${reason} 부담으로 한도보다 ${excess}점 높습니다. 연봉이나 출전 약속을 낮추면 여유가 생깁니다.`;
+    if(neg.patience<=0){
+      neg.status='WALKED_AWAY';
+      neg.lastFeedback='합의에 도달하지 못해 협상이 끝났습니다.';
     }
   }
-
   return neg;
 }

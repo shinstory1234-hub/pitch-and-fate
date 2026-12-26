@@ -4,7 +4,7 @@ import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  Award,
+  HeartPulse, Rocket, Hourglass, ChevronRight,
   Calendar,
   Dices,
   Flame,
@@ -80,8 +80,8 @@ const FORMATION_ROWS: Position[][] = [
 
 const DIFFICULTY_OPTIONS: { id: Difficulty; label: string; mult: string; desc: string }[] = [
   { id: 'PRO', label: '프로', mult: '1.0x', desc: '입문 추천' },
-  { id: 'WORLD_CLASS', label: '월드클래스', mult: '1.15x', desc: '표준 밸런스' },
-  { id: 'HARDCORE', label: '하드코어', mult: '1.45x', desc: '냉혹한 생존' },
+  { id: 'WORLD_CLASS', label: '월드클래스', mult: '1.15x', desc: '평점과 성공률 소폭 하락' },
+  { id: 'HARDCORE', label: '하드코어', mult: '1.45x', desc: '부상 위험 증가, 성공률 하락' },
 ];
 
 export function StartAndDraft({
@@ -99,6 +99,7 @@ export function StartAndDraft({
   const [playerName, setPlayerName] = useState('강현우');
   const [nationality, setNationality] = useState<CareerState['nationality']>('KR');
   const [position, setPosition] = useState<Position>('ST');
+  const [draw, setDraw] = useState(0);
   const [rerollCount, setRerollCount] = useState(0);
   const [selectedCandIdx, setSelectedCandIdx] = useState(0);
   const [focusStats, setFocusStats] = useState<[number, number]>([0, 1]);
@@ -112,8 +113,8 @@ export function StartAndDraft({
 
   const draftSeed = useMemo(() => {
     if (mode === 'WEEKLY_SEED') return weeklyInfo.seed;
-    return hashStringToSeed(`${position}_${difficulty}_${rerollCount}_${mode}_${scenarioId}`);
-  }, [mode, weeklyInfo.seed, position, difficulty, rerollCount, scenarioId]);
+    return hashStringToSeed(`${draw}_${position}_${difficulty}_${rerollCount}_${mode}_${scenarioId}`);
+  }, [draw, mode, weeklyInfo.seed, position, difficulty, rerollCount, scenarioId]);
 
   const candidates: DraftCandidate[] = useMemo(
     () => generateDraftCandidates(position, draftSeed, difficulty),
@@ -126,7 +127,12 @@ export function StartAndDraft({
   const natMeta = NATIONALITY_OPTIONS.find((n) => n.code === nationality);
 
   const handleSelectMode = (nextMode: GameMode, nextScenario?: ScenarioId) => {
+    setDraw(crypto.getRandomValues(new Uint32Array(1))[0]);
     setMode(nextMode);
+    setPosition('ST');
+    setNationality('KR');
+    const [a,b] = getRolesForPosition('ST')[0].preferredStats;
+    setFocusStats([a,b]);
     if (nextScenario) {
       setScenarioId(nextScenario);
       const def = SCENARIOS.find((s) => s.id === nextScenario);
@@ -147,6 +153,15 @@ export function StartAndDraft({
   const toggleFocus = (idx: number) => {
     if (focusStats.includes(idx)) return;
     setFocusStats([focusStats[1], idx]);
+  };
+
+  const quickStart = () => {
+    if (savedCareer) return handleSelectMode('CAREER');
+    const seed=crypto.getRandomValues(new Uint32Array(1))[0];
+    const candidate=generateDraftCandidates('ST',seed,'PRO')[0];
+    const [a,b]=getRoleById(candidate.roleId).preferredStats;
+    onStartCareer(createNewCareer({name:RANDOM_NAMES[seed%RANDOM_NAMES.length],nationality:'KR',position:'ST',
+      mode:'CAREER',difficulty:'PRO',candidate,focusStats:[a,b],customSeed:seed}));
   };
 
   const handleLaunch = () => {
@@ -237,7 +252,7 @@ export function StartAndDraft({
                       <td className="display-num" style={{ fontWeight: 800, fontSize: '1.05rem' }}>
                         {e.careerScore.toLocaleString()}
                       </td>
-                      <td className="display-num" style={{ fontWeight: 700, color: '#4ade80' }}>
+                      <td className="display-num" style={{ fontWeight: 700, color: '#63eac4' }}>
                         {e.peakOvr}
                       </td>
                       <td className="num">
@@ -266,7 +281,7 @@ export function StartAndDraft({
       <div className="shell-container stage-enter">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 18, flexWrap: 'wrap' }}>
           <div>
-            <div className="section-kicker" style={{ color: mode === 'WEEKLY_SEED' ? 'var(--gold-bright)' : '#4ade80' }}>
+            <div className="section-kicker" style={{ color: mode === 'WEEKLY_SEED' ? 'var(--gold-bright)' : '#63eac4' }}>
               {mode === 'WEEKLY_SEED'
                 ? `주간 시드 챌린지 · ${weeklyInfo.label}`
                 : mode === 'SCENARIO'
@@ -295,7 +310,7 @@ export function StartAndDraft({
 
         {mode === 'WEEKLY_SEED' && (
           <div className="diag-item" style={{ marginBottom: 18 }}>
-            <div style={{ fontWeight: 800, fontSize: '0.92rem', color: '#4ade80' }}>
+            <div style={{ fontWeight: 800, fontSize: '0.92rem', color: '#63eac4' }}>
               주간 고정 시드 경쟁 ({weeklyInfo.label})
             </div>
             <div style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)', marginTop: 2 }}>
@@ -387,7 +402,7 @@ export function StartAndDraft({
                   onClick={handleLaunch}
                 >
                   <Play size={17} fill="currentColor" />{' '}
-                  {confirmOverwrite ? '기존 커리어 삭제하고 시작' : '프로 커리어 데뷔하기'}
+                  {confirmOverwrite ? '기존 커리어 삭제하고 시작' : '첫 시즌 준비하기'}
                 </button>
               </div>
             </div>
@@ -398,7 +413,7 @@ export function StartAndDraft({
             {/* Step 1: Profile & Difficulty */}
             <section className="sheet-elevated">
               <div className="section-kicker" style={{ marginBottom: 12 }}>
-                1단계 · 기본 프로필과 난이도
+                01　선수 정보
               </div>
 
               <div className="form-grid-2" style={{ marginBottom: 14 }}>
@@ -455,7 +470,7 @@ export function StartAndDraft({
 
               <div>
                 <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--ink-secondary)', marginBottom: 6 }}>
-                  난이도 {mode === 'WEEKLY_SEED' ? '(주간 시드 고정)' : ''}
+                  난이도와 은퇴 점수 배율 {mode === 'WEEKLY_SEED' ? '(주간 시드 고정)' : ''}
                 </div>
                 <div className="mode-grid">
                   {DIFFICULTY_OPTIONS.map((d) => (
@@ -484,9 +499,9 @@ export function StartAndDraft({
             <section className="sheet-elevated">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
                 <div>
-                  <div className="section-kicker">2단계 · 포지션 선택</div>
+                  <div className="section-kicker">02　포지션</div>
                   <div style={{ fontSize: '0.88rem', fontWeight: 700, marginTop: 2 }}>
-                    피치 위에서 원하는 포지션을 클릭하세요
+                    뛰고 싶은 위치를 고르세요
                   </div>
                 </div>
                 <span className="badge badge-green">
@@ -523,9 +538,9 @@ export function StartAndDraft({
             <section className="sheet-elevated">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
                 <div>
-                  <div className="section-kicker">3단계 · 역할 후보와 집중 육성</div>
+                  <div className="section-kicker">03　플레이 스타일</div>
                   <div style={{ fontSize: '0.88rem', fontWeight: 700, marginTop: 2 }}>
-                    초기 역할 후보 중 1명을 선택하세요
+                    어떤 선수로 뛰고 싶나요?
                   </div>
                 </div>
                 {mode !== 'WEEKLY_SEED' && (
@@ -568,7 +583,7 @@ export function StartAndDraft({
                         {cand.scoutSummary}
                       </p>
 
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      <div hidden={!isSel}>
                         {arr.map((v, si) => (
                           <div key={si} className="stat-bar-row">
                             <span style={{ color: 'var(--ink-secondary)', fontWeight: 600 }}>
@@ -579,7 +594,7 @@ export function StartAndDraft({
                                 className="stat-bar-fill"
                                 style={{
                                   width: `${Math.min(100, v)}%`,
-                                  background: v >= 58 ? '#22c55e' : v >= 45 ? '#38bdf8' : '#64748b',
+                                  background: v >= 58 ? '#41d9b2' : v >= 45 ? '#38bdf8' : '#64748b',
                                 }}
                               />
                             </div>
@@ -630,138 +645,47 @@ export function StartAndDraft({
     );
   }
 
-  /* ==================== LANDING VIEW ==================== */
+  const resume = savedCareer && savedCareer.phase !== 'RETIRED' ? savedCareer : null;
+  const icons = [Rocket,HeartPulse,Flame,Shield,Hourglass];
   return (
-    <div className="shell-container stage-enter">
-      {/* Resume Saved Career Banner */}
-      {savedCareer && savedCareer.phase !== 'RETIRED' && (
-        <div className="hero-resume-card">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <div className="ovr-shield gold" style={{ minWidth: 54, padding: '5px 8px' }}>
-              <span className="ovr-shield-val" style={{ fontSize: '1.65rem' }}>{savedCareer.ovr}</span>
-              <span className="ovr-shield-lbl">OVR</span>
-            </div>
-            <div>
-              <div className="section-kicker" style={{ color: '#facc15' }}>진행 중인 커리어 저장됨</div>
-              <div style={{ fontWeight: 900, fontSize: '1.08rem', marginTop: 2 }}>
-                {savedCareer.name}{' '}
-                <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--ink-secondary)' }}>
-                  ({savedCareer.position} · 만 {savedCareer.age}세 · {savedCareer.seasonYear} 시즌)
-                </span>
-              </div>
-            </div>
-          </div>
-          <button id="btn-resume-career" className="btn btn-amber" onClick={onResume}>
-            <Play size={16} fill="currentColor" /> 바로 이어하기
-          </button>
-        </div>
-      )}
-
-      {/* Atmospheric Stadium Hero */}
-      <section className="hero-banner">
-        <div>
-          <div className="section-kicker" style={{ color: '#4ade80' }}>
-            축구선수 육성 게임
-          </div>
-          <h1 className="hero-h1">내 축구선수 커리어</h1>
-          <p className="hero-lead">
-            포지션과 역할을 고르고 시즌마다 훈련, 이적, 계약 협상을 선택하세요.
-            18세 데뷔부터 은퇴까지 한 시즌씩 진행합니다.
-          </p>
-
-          <div className="hero-actions">
-            <button id="btn-new-career" className="btn btn-primary btn-lg" onClick={() => handleSelectMode('CAREER')}>
-              <Play size={17} fill="currentColor" /> 새 커리어 시작
+    <main className="shell-container lobby stage-enter">
+      <section className="cover">
+        <div className="cover-copy">
+          <div className="eyeline"><span/> {resume ? `${resume.seasonYear} 시즌　/　${resume.clubs[resume.contract.clubId].name}` : '선수 커리어　/　2026 시즌'}</div>
+          <h1>{resume ? <>{resume.name}<br/><em>{resume.position}　OVR {resume.ovr}</em></> : <>열여덟, <br/>첫 프로 계약</>}</h1>
+          <p>{resume ? `만 ${resume.age}세　/　${getRoleById(resume.roleId).name}` : '주전 경쟁부터 유럽 무대까지. 내 발로 쓰는 축구 인생.'}</p>
+          <div className="cover-buttons">
+            <button id={resume?'btn-resume-career':'btn-quick'} className="btn btn-primary" onClick={resume?onResume:quickStart}>
+              <Play size={15} fill="currentColor"/>{resume?'이어하기':'바로 뛰기'}
             </button>
-            <button id="btn-mode-weekly-hero" className="btn btn-amber btn-lg" onClick={() => handleSelectMode('WEEKLY_SEED')}>
-              <Calendar size={17} /> 주간 시드 ({weeklyInfo.label})
-            </button>
-            <button id="btn-open-hof" className="btn btn-secondary btn-lg" onClick={() => setView('HOF')}>
-              <Trophy size={16} color="#facc15" /> 명예의 전당 ({hallOfFame.length})
+            <button id="btn-new-career" className="btn btn-secondary" onClick={()=>handleSelectMode('CAREER')}>
+              {resume?'새 커리어':'직접 만들기'} <ArrowRight size={16}/>
             </button>
           </div>
-        </div>
-
-        {/* Concise Matchday Pillars */}
-        <div className="hero-loop">
-          <div className="section-kicker" style={{ color: '#4ade80' }}>
-            시즌 진행 방식 · 1시즌 2~4분
-          </div>
-          {[
-            { num: '1', title: '전술 궁합', desc: '팀 전술과 역할이 맞는지 보고 이적할 팀을 고릅니다' },
-            { num: '2', title: '빅매치 선택', desc: '중요한 경기에서 세 번의 선택으로 결과를 바꿉니다' },
-            { num: '3', title: '계약 협상', desc: '연봉, 계약 기간, 바이아웃, 출전 보장을 협상합니다' },
-            { num: '4', title: '포지션별 기록', desc: '공격수부터 골키퍼까지 포지션에 맞는 기록을 봅니다' },
-          ].map((item) => (
-            <div key={item.num} style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-              <span
-                className="display-num"
-                style={{
-                  fontSize: '1.15rem',
-                  fontWeight: 800,
-                  color: '#4ade80',
-                  lineHeight: 1.2,
-                  minWidth: 22,
-                }}
-              >
-                {item.num}
-              </span>
-              <div>
-                <div style={{ fontWeight: 800, fontSize: '0.88rem', color: '#ffffff' }}>{item.title}</div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)', marginTop: 1 }}>{item.desc}</div>
-              </div>
-            </div>
-          ))}
+          {!resume && <small>바로 뛰면 한국 공격수로 시작해요. 난이도는 프로예요.</small>}
         </div>
       </section>
-
-      {/* Scenarios Section */}
-      <section id="scenarios-section" className="sheet-elevated">
-        <div className="sheet-header">
-          <div>
-            <div className="section-kicker" style={{ color: '#f87171' }}>특수 도전</div>
-            <h2 className="sheet-title" style={{ marginTop: 3, fontSize: '1.18rem' }}>
-              <Flame size={19} color="#ef4444" /> 특수 시나리오 챌린지 5종
-            </h2>
-          </div>
-          <span className="badge badge-gold">
-            <Award size={13} /> 클리어 시 커리어 점수 +900
-          </span>
-        </div>
-
-        <div className="form-grid-2">
-          {SCENARIOS.map((sc) => (
-            <div
-              key={sc.id}
-              className="offer-row"
-              style={{ flexDirection: 'column', alignItems: 'stretch', gap: 12 }}
-            >
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <strong style={{ fontSize: '1rem', color: '#ffffff' }}>{sc.title}</strong>
-                  <span className="badge badge-red">{sc.difficultyTag}</span>
-                </div>
-                <p style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)', marginTop: 4 }}>
-                  {sc.subtitle}
-                </p>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingTop: 10, borderTop: '1px solid var(--border-subtle)' }}>
-                <span style={{ fontSize: '0.79rem', fontWeight: 700, color: '#4ade80', flex: 1 }}>
-                  목표: {sc.objectiveText} ({sc.deadlineSeasons}시즌)
-                </span>
-                <button
-                  id={`btn-scenario-${sc.id}`}
-                  className="btn btn-secondary btn-sm"
-                  style={{ flexShrink: 0 }}
-                  onClick={() => handleSelectMode('SCENARIO', sc.id)}
-                >
-                  <Shield size={14} /> 도전하기
-                </button>
-              </div>
-            </div>
-          ))}
+      <div className="shortcuts">
+        <button id="btn-mode-weekly-hero" onClick={()=>handleSelectMode('WEEKLY_SEED')}>
+          <Calendar/><span>주간 도전<small>{weeklyInfo.label}<span className="wide-only">　같은 조건으로 겨루기</span></small></span><ChevronRight/>
+        </button>
+        <button id="btn-open-hof" onClick={()=>{setView('HOF');window.scrollTo(0,0)}}>
+          <Trophy/><span>명예의 전당<small>{hallOfFame.length ? `최고 기록　${hallOfFame[0].careerScore.toLocaleString()}점` : '은퇴한 선수의 기록'}</small></span><ChevronRight/>
+        </button>
+      </div>
+      <section id="scenarios-section">
+        <div className="challenge-title"><h2>시나리오 도전</h2><span>성공 시 은퇴 점수 +900</span></div>
+        <div className="challenges">
+        {SCENARIOS.map((sc,i)=>{
+          const Icon=icons[i];
+          return <button key={sc.id} id={`btn-scenario-${sc.id}`} onClick={()=>handleSelectMode('SCENARIO',sc.id)}>
+            <span className="emblem"><Icon size={22}/></span>
+            <span><strong>{sc.title}</strong><small>{sc.subtitle}</small></span>
+            <span className="challenge-time">{sc.deadlineSeasons}시즌<ChevronRight size={15}/></span>
+          </button>;
+        })}
         </div>
       </section>
-    </div>
+    </main>
   );
 }

@@ -1,5 +1,7 @@
 'use client';
 
+import { terms } from '@/engine/eventsAndTransfers';
+import { competition } from '@/engine/strategy';
 import React, { useState } from 'react';
 import { Briefcase, Check, Heart, X } from 'lucide-react';
 import { CareerState, SquadRole } from '@/engine/types';
@@ -40,11 +42,13 @@ export function NegotiationView({
 
   const minWage = Math.max(0.5, Number((neg.offer.baseWage * 0.7).toFixed(1)));
   const maxWage = Number((neg.offer.baseWage * 1.6).toFixed(1));
-  const minBuyout = neg.offer.isLoan ? 0 : Math.max(5, Math.round(neg.offer.buyout * 0.45));
+  const minBuyout = neg.offer.isLoan ? 0 : Math.max(1, Math.round(neg.offer.buyout * 0.45));
   const maxBuyout = neg.offer.isLoan ? 0 : Math.round(neg.offer.buyout * 1.6);
 
   const displayWage = Math.round(wage * 10) / 10;
   const displayBuyout = Math.round(buyout);
+  const deal=terms(state,displayWage,years,displayBuyout,role);
+  const forecast=competition(state,club.id,role,neg.offer.compatGrade,neg.isRenewal?Math.min(100,state.trust+8):55);
   const wageDiff = Number((displayWage - neg.offer.baseWage).toFixed(1));
   const buyoutDiff = displayBuyout - neg.offer.buyout;
 
@@ -57,7 +61,7 @@ export function NegotiationView({
             {club.shortName}
           </div>
           <div>
-            <div className="section-kicker" style={{ color: '#4ade80' }}>
+            <div className="section-kicker" style={{ color: '#63eac4' }}>
               {neg.isRenewal ? '재계약 협상' : neg.offer.isLoan ? '임대 협상' : '이적 협상'}
             </div>
             <h2 style={{ fontSize: '1.26rem', fontWeight: 900, marginTop: 2 }}>
@@ -145,7 +149,7 @@ export function NegotiationView({
                       {wageDiff > 0 ? `+${wageDiff}억` : `${wageDiff}억`}
                     </span>
                   )}
-                  <strong className="display-num" style={{ fontSize: '1.4rem', color: '#4ade80' }}>
+                  <strong className="display-num" style={{ fontSize: '1.4rem', color: '#63eac4' }}>
                     {displayWage.toFixed(1)}억
                   </strong>
                 </div>
@@ -171,7 +175,7 @@ export function NegotiationView({
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
                 <span style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--ink-secondary)' }}>계약 기간</span>
                 <strong className="display-num" style={{ fontSize: '1.4rem' }}>
-                  {years}년
+                  {neg.offer.isLoan?'시즌 종료까지':years+'년'}
                 </strong>
               </div>
               <div style={{ display: 'flex', gap: 6 }}>
@@ -183,13 +187,13 @@ export function NegotiationView({
                     style={{ flex: 1 }}
                     onClick={() => setYears(y)}
                   >
-                    {y}년
+                    {neg.offer.isLoan?'후반기 임대':y+'년'}
                   </button>
                 ))}
               </div>
               <div style={{ fontSize: '0.73rem', color: 'var(--ink-tertiary)', marginTop: 7 }}>
                 {neg.offer.isLoan
-                  ? '임대 기간은 1년 고정입니다. 바이아웃 조항은 임대 계약에 적용되지 않으므로 연봉과 출전 보장만 협상합니다.'
+                  ? '이번 시즌 종료 후 원소속팀으로 돌아갑니다. 바이아웃 조항은 임대 계약에 적용되지 않으므로 연봉과 출전 보장만 협상합니다.'
                   : `초안 ${neg.offer.years}년 · 짧은 계약은 스텝업에 유리하나 구단이 꺼립니다.`}
               </div>
             </div>
@@ -255,6 +259,11 @@ export function NegotiationView({
             </div>
           </div>
 
+          <div className={`diag-item ${deal.excess>0?'warn':''}`} aria-live="polite">
+            <strong>{deal.excess>0 ? `한도 ${deal.excess}점 초과　/　${deal.reason} 조정 필요` : '구단 수락 가능'}　</strong>
+            요구 {deal.demand}점 / 한도 {deal.limit}점
+            <p>반시즌 예상 선발 {forecast.starts}회. 연봉을 낮추거나 계약을 늘리면 출전 약속을 높일 여지가 생깁니다.</p>
+          </div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button
               id="btn-submit-negotiation"
@@ -262,7 +271,7 @@ export function NegotiationView({
               style={{ flex: 2 }}
               onClick={() => onSubmitRound(displayWage, years, displayBuyout, role)}
             >
-              <Check size={17} /> 이 조건으로 역제안 / 서명 요청
+              <Check size={17} /> {deal.excess>0?'제출 시 거절됩니다':'이 조건으로 합의하기'}
             </button>
             <button
               id="btn-cancel-negotiation"

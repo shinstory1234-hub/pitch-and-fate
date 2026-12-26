@@ -1,0 +1,114 @@
+// Run with node tests/career.mjs. Compile the simulation in memory.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import ts from "typescript";
+import {createRequire} from "node:module";
+const load=createRequire(import.meta.url);
+load.extensions['.ts'] = (module, name) => {
+  const code = ts.transpileModule(fs.readFileSync(name,'utf8'), {
+    compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}
+  });
+  module._compile(code.outputText,name);
+};
+const sim = load('../src/engine/simulator.ts');
+const world = load('../src/engine/worldData.ts');
+const {budget} = load('../src/engine/strategy.ts');
+const positions=Object.keys(world.POSITION_LABELS);
+function create(position,seed,difficulty='WORLD_CLASS',scenarioId) {
+  const candidate=sim.generateDraftCandidates(position,seed,difficulty)[seed%3];
+  return sim.createNewCareer({name:'한결',nationality:'KR',position,candidate,
+    focusStats:world.getRoleById(candidate.roleId).preferredStats,customSeed:seed,
+    mode:scenarioId?'SCENARIO':'CAREER',difficulty,scenarioId});
+}
+function play(s) {
+  while(s.phase==='CLUTCH_MATCH'){
+    const m=s.activeClutchMatch;
+    if(m.completed) {s=sim.finishClutchMatch(s); continue}
+    const turn=m.turns[m.currentTurnIndex];
+    for(const c of turn.choices) assert(c.successProb+c.secondaryProb<=100);
+    const best=turn.choices.slice().sort((a,b)=>b.successProb-a.successProb)[0];
+    s=sim.playClutchTurn(s,best.id);
+  }
+  return s;
+}
+function agree(s) {
+  const {baseWage:w,years:y,buyout:b,squadRole:r} = s.activeNegotiation.offer;
+  const reject=x=>sim.advanceNegotiation(x,2*w,y,b,r);
+  const a=reject(s);
+  assert.equal(a.activeNegotiation.status,'ACTIVE');
+  assert.equal(reject(a).activeNegotiation.status,'ACTIVE');
+  const ok=sim.advanceNegotiation(s,w,y,b,r);
+  assert.equal(ok.activeNegotiation.status,'ACCEPTED');
+  assert.equal(ok.rngState,s.rngState);
+  return sim.completeNegotiation(ok);
+}
+function winter(s) {
+  s=play(sim.startSeasonFirstHalf(s));
+  assert.equal(s.phase,'CRISIS_EVENT');
+  return sim.resolveCrisisOption(s,s.activeCrisis.options.at(-1).id);
+}
+function summer(s) {
+  s=play(sim.handleWinterDecision(s,'PROCEED'));
+  const r=s.history.at(-1);
+  assert.equal(r.apps,s.currentHalfApps);
+  assert.equal(r.starts,s.currentHalfStarts);
+  assert(r.apps>=r.starts && r.apps<=40);
+  assert.deepEqual(r.metrics,s.currentHalfMetrics);
+  const f=r.report.ledger;
+  assert(Math.abs(f.wage+f.sponsor-f.agent-f.upkeep-f.tax-f.net)<.001);
+  assert.equal(f.balance,s.wealth);
+  if(r.age<24) assert(Math.max(...world.statsToArray(s.stats))<99);
+  return s;
+}
+const samples=50;
+for(const role of ['STARTER','BENCH']) {
+  const results={};
+  for(const pos of positions) {
+    let total=0;
+    for(let i=1;i<=samples;i++) {
+      let s=create(pos,i);
+      s.contract.squadRole=role;
+      s.trainingPreset='INTENSE';
+      s.ambition=['SCOUT','TEAM','CRAFT'][i%3];
+      const start=s.ovr;
+      s=summer(winter(s));
+      total+=s.ovr-start;
+    }
+    results[pos]=total/samples;
+    const [min,max]=role==='STARTER'?[4,7]:[1,2];
+    assert(results[pos]>=min && results[pos]<=max, pos+' '+role+' growth outside target range');
+  }
+  console.log(role,results);
+}
+for(const pos of positions){
+  let s=create(pos,14);
+  while(s.phase!=='RETIRED') {
+    s.trainingPreset=s.fatigue>55?'RECOVERY':'BALANCED';
+    s=summer(winter(s));
+    if(s.phase==='RETIRED')break;
+    const offer=s.pendingOffers.find(o=>!o.blockedByClub && o.squadRole!=='BENCH');
+    if(offer) s=agree(sim.openNegotiationForOffer(s,offer,false));
+    else if(!s.contract.yearsLeft)s=agree(sim.openRenewalNegotiation(s));
+    else s=sim.stayAtCurrentClubSummer(s);
+  }
+  assert.equal(s.age,38);
+  console.log(pos,s.peakOvr,s.history.length,s.summary.grade);
+}
+for(const sc of world.SCENARIOS)summer(winter(create('ST',12,'PRO',sc.id)));
+for(const d of ['PRO','WORLD_CLASS','HARDCORE']) {
+  const sample=Array.from({length:50},(_,i)=>summer(winter(create('CM',i,d))).history[0].avgRating);
+  console.log(d,'avg',sample.reduce((a,b)=>a+b,0)/sample.length);
+}
+let s=winter(create('ST',128));
+s.activeInjury={name:'무릎',weeksOut:18,severity:'SEVERE'};
+assert(summer(s).currentHalfApps<=s.currentHalfApps+2);
+const old=s.contract;
+const loan={...sim.openRenewalNegotiation(s).activeNegotiation.offer, isLoan:true,years:1,buyout:0,clubId:'kr_seoul_m'};
+s=play(agree(sim.openNegotiationForOffer(s,loan,false)));
+assert.equal(s.contract.clubId,old.clubId);
+assert.equal(s.contract.wage,old.wage);
+assert.equal(s.contract.yearsLeft,old.yearsLeft-1);
+s=create('LB',1);
+assert(budget(s).net>budget(s,{...s.staff,pr:1}).net);
+assert.deepEqual(summer(winter(s)),summer(winter(structuredClone(s))));
+console.log('PASS');

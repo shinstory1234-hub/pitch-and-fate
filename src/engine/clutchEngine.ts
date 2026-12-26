@@ -1,3 +1,4 @@
+import { identity } from './strategy';
 import { SeededRng } from './prng';
 import {
   CareerState,
@@ -137,7 +138,11 @@ function makePitchDots(
   return scenarios[(turnNumber - 1) % scenarios.length];
 }
 
-function buildChoicesForTurn(
+function buildChoicesForTurn(...args:Parameters<typeof rawChoices>) {
+  return rawChoices(...args).map(c=>({...c,secondaryProb:Math.min(c.secondaryProb,100-c.successProb)}));
+}
+
+function rawChoices(
   state: CareerState,
   opponentStrength: number,
   stamina: number,
@@ -146,10 +151,12 @@ function buildChoicesForTurn(
 ): ClutchChoice[] {
   const s = statsToArray(state.stats);
   const labels = getStatLabels(state.position);
-  const formMod = state.form * 3;
+  const previous=state.history.at(-1)?.report;
+  const clutchBonus=previous?.goal.kind==='CRAFT' && previous.value>=previous.goal.target ? 5 : 0;
+  const formMod = state.form * 3 + clutchBonus - (state.difficulty==='HARDCORE'?6:state.difficulty==='WORLD_CLASS'?2:0);
   const staminaMod = stamina < 40 ? -12 : stamina < 60 ? -5 : 3;
   const bigGameBonus = state.traits.includes('BIG_GAME_HUNTER') ? 12 : 0;
-  const lateBonus = turnNumber === 3 && state.traits.includes('LATE_CLUTCH') ? 15 : 0;
+  const lateBonus = turnNumber===3 ? (state.traits.includes('LATE_CLUTCH')?15:0) + (identity(state,'CRAFT').earned?6:0) : 0;
   const baseDiff = (statVal: number) =>
     (statVal - opponentStrength) * 0.72 + formMod + staminaMod + bigGameBonus + lateBonus;
 
@@ -466,6 +473,13 @@ export function resolveClutchChoice(
   if (roll < choice.successProb) {
     resultType = 'SUCCESS';
     ratingDelta = 0.85;
+    const calls: Record<CareerState['positionGroup'], string[]> = {
+      FW:['수비 뒷공간을 꿰뚫은 선제 공격','골문 앞에서 침착한 마무리','막판 골망을 흔드는 한 방'],
+      MF:['첫 압박을 벗겨낸 전진 패스','수비 라인을 가르는 완벽한 연결','마지막 틈으로 찔러 넣은 결승 기회'],
+      GK:['일대일 위기를 넘긴 선방','혼전 속에서도 지켜낸 골문','막판 실점 위기를 막아냈습니다'],
+      DF:['상대 주포의 돌파를 차단했습니다','문전에서 걷어낸 위험한 크로스','세트피스 이후 역습 길목 차단']
+    };
+    const call=calls[state.positionGroup][turn.turnNumber-1];
     if (state.positionGroup === 'FW') {
       if (choice.actionType === 'LINK_PLAY') {
         scoreDeltaFor = 1;
@@ -475,7 +489,7 @@ export function resolveClutchChoice(
       } else {
         scoreDeltaFor = 1;
         match.goals += 1;
-        headline = '골망을 가르는 결정적 득점!';
+        headline = call+'! 득점';
         detail = '침착하고 날카로운 마무리에 원정·홈 관중석이 일제히 폭발했습니다.';
       }
     } else if (state.positionGroup === 'MF') {
@@ -488,7 +502,7 @@ export function resolveClutchChoice(
         scoreDeltaFor = 1;
         match.assists += 1;
         match.keyActions += 2;
-        headline = '수비를 찢은 킬패스, 득점 연결!';
+        headline = call+'! 도움';
         detail = '상대 수비 라인을 완전히 무너뜨리는 패스로 결정적인 골을 만들어냈습니다.';
       }
     } else if (state.positionGroup === 'DF') {
@@ -499,7 +513,7 @@ export function resolveClutchChoice(
         headline = '극장 세트피스 헤더 골!';
         detail = '압도적인 타점으로 수비수를 찍어 누르며 승부를 가르는 골을 터뜨렸습니다.';
       } else {
-        headline = '철벽 같은 완벽한 차단!';
+        headline = call;
         detail = '실점과 다름없던 위기를 완벽한 타이밍으로 끊어내며 역습 기점을 열었습니다.';
       }
     } else {
@@ -511,7 +525,7 @@ export function resolveClutchChoice(
         headline = '슈퍼 세이브에 이은 역습 어시스트!';
         detail = '결정적 슈팅을 쳐낸 뒤 곧바로 연결한 롱킥이 팀 득점으로 이어졌습니다.';
       } else {
-        headline = '동물적인 슈퍼 세이브!';
+        headline = call;
         detail = '골라인 직전에서 손끝으로 쳐내며 팀을 절체절명의 위기에서 구해냈습니다.';
       }
     }
@@ -527,7 +541,7 @@ export function resolveClutchChoice(
   } else {
     resultType = 'FAIL';
     ratingDelta = -0.45;
-    if (choice.riskType === 'COUNTER' || state.positionGroup === 'GK' || state.positionGroup === 'DF') {
+    if (choice.riskType !== 'COUNTER' && (state.positionGroup === 'GK' || state.positionGroup === 'DF')) {
       if (rng.chance(0.52)) {
         scoreDeltaAgainst = 1;
         ratingDelta = -0.8;
@@ -543,6 +557,13 @@ export function resolveClutchChoice(
     }
   }
 
+  // Counter exposure is independent from the success roll, just like cards and injuries.
+  if (choice.riskType==='COUNTER' && riskRoll<choice.riskProb && !scoreDeltaAgainst) {
+    scoreDeltaAgainst=1;
+    ratingDelta-=.55;
+    headline+=' / 역습 실점';
+    detail+=' 곧바로 이어진 상대 역습에서 한 골을 내줬습니다.';
+  }
   // Risk roll check
   if (riskRoll < choice.riskProb && choice.riskType !== 'NONE') {
     if (choice.riskType === 'INJURY') {
@@ -598,7 +619,7 @@ export function resolveClutchChoice(
 
   if (match.sentOff || injuryTriggered || match.currentTurnIndex >= match.turns.length - 1) {
     // If tied in a knockout / Asian Games final, settle with dramatic extra-time / penalty coin weighted by rating
-    if (match.isAsianGamesFinal && match.scoreFor === match.scoreAgainst) {
+    if ((match.isAsianGamesFinal || match.stageLabel.includes('컵 결승')) && match.scoreFor === match.scoreAgainst) {
       if (rng.chance(match.matchRating >= 7.2 ? 0.68 : 0.42)) {
         match.scoreFor += 1;
       } else {
@@ -617,6 +638,19 @@ export function resolveClutchChoice(
       nextTurn.turnNumber,
       match.hasYellowCard
     );
+    const prior = choice.actionType;
+    const repeat = nextTurn.choices.find(c=>c.actionType===prior);
+    if(repeat) {
+      const penalty = Math.min(13,repeat.successProb-5);
+      repeat.successProb-=penalty;
+      const opening = rng.pick(nextTurn.choices.filter(c=>c!==repeat));
+      const bonus=Math.min(8,96-opening.successProb);
+      opening.successProb+=bonus;
+      opening.secondaryProb=Math.min(opening.secondaryProb,100-opening.successProb);
+      repeat.statLabel += `  −${penalty}%p`;
+      opening.statLabel += `  +${bonus}%p`;
+      nextTurn.description=`상대가 직전 플레이에 대비합니다. ${opening.label} 기회가 열렸습니다.`;
+    }
   }
 
   return { match, injury: injuryTriggered };

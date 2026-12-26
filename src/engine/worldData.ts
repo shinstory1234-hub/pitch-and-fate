@@ -747,21 +747,21 @@ export const STAFF_CATALOG: Record<'agent' | 'coach' | 'medical' | 'pr', StaffTi
   ],
   coach: [
     { tier: 0, name: '구단 기본 훈련', annualCost: 0, summary: '추가 비용 없음 · 기본 성장률' },
-    { tier: 1, name: '개인 전담 트레이너', annualCost: 0.6, summary: '연 0.6억 · 집중 육성 성장 +15%' },
-    { tier: 2, name: '전술·기술 분석 코치', annualCost: 2.2, summary: '연 2.2억 · 성장 +28% · 역할 변경 2배 빠름' },
-    { tier: 3, name: '월드클래스 전담 사단', annualCost: 6.5, summary: '연 6.5억 · 성장 +42% · 약점 컷라인 패널티 완화' },
+    { tier: 1, name: '개인 전담 트레이너', annualCost: 0.6, summary: '연 0.6억 · 성장 +8%' },
+    { tier: 2, name: '전술·기술 분석 코치', annualCost: 2.2, summary: '연 2.2억 · 성장 +16% · 역할 변경 2배 빠름' },
+    { tier: 3, name: '월드클래스 전담 사단', annualCost: 6.5, summary: '연 6.5억 · 성장 +24% · 약점 컷라인 패널티 완화' },
   ],
   medical: [
     { tier: 0, name: '구단 의무실 의존', annualCost: 0, summary: '추가 비용 없음 · 기본 회복' },
-    { tier: 1, name: '개인 물리치료사', annualCost: 0.5, summary: '연 0.5억 · 피로 회복 +10 · 부상률 -18%' },
-    { tier: 2, name: '스포츠 메디컬 팀', annualCost: 2.0, summary: '연 2.0억 · 피로 회복 +20 · 장기 부상률 -40%' },
-    { tier: 3, name: '최첨단 바이오 리커버리', annualCost: 5.5, summary: '연 5.5억 · 부상률 -60% · 30대 노쇠 속도 절반' },
+    { tier: 1, name: '개인 물리치료사', annualCost: 0.5, summary: '연 0.5억 · 반시즌 피로 -7 · 부상률 -18%' },
+    { tier: 2, name: '스포츠 메디컬 팀', annualCost: 2.0, summary: '연 2.0억 · 반시즌 피로 -14 · 부상률 -36%' },
+    { tier: 3, name: '최첨단 바이오 리커버리', annualCost: 5.5, summary: '연 5.5억 · 부상률 -54% · 30대 노쇠 속도 절반' },
   ],
   pr: [
     { tier: 0, name: 'PR 미운용', annualCost: 0, summary: '추가 비용 없음' },
-    { tier: 1, name: 'SNS·미디어 매니저', annualCost: 0.5, summary: '연 0.5억 · 스폰서 +0.9억 · 명성 상승↑' },
-    { tier: 2, name: '글로벌 브랜딩 팀', annualCost: 2.5, summary: '연 2.5억 · 스폰서 +4.2억 · 개인상 투표 +8%' },
-    { tier: 3, name: '월드와이드 아이콘 에이전시', annualCost: 7.0, summary: '연 7.0억 · 스폰서 +13억 · 발롱도르 투표 +18%' },
+    { tier: 1, name: 'SNS·미디어 매니저', annualCost: 0.5, summary: '연 0.5억 · 후원 최대 0.9억' },
+    { tier: 2, name: '글로벌 브랜딩 팀', annualCost: 2.5, summary: '연 2.5억 · 후원 최대 4.2억' },
+    { tier: 3, name: '월드와이드 아이콘 에이전시', annualCost: 7.0, summary: '연 7.0억 · 후원 최대 13억' },
   ],
 };
 

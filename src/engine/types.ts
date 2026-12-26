@@ -289,7 +289,25 @@ export interface PositionMetrics {
   xgaPrevented: number;
 }
 
+export type Ambition = 'TEAM' | 'SCOUT' | 'CRAFT';
+export interface Objective {
+  kind: Ambition;
+  title: string;
+  unit: string;
+  target: number;
+  reward: string;
+  cost: string;
+}
 export interface SeasonRecord {
+  report?: {
+    goal: Objective;
+    value: number;
+    result: string;
+    standing: string;
+    reputationDelta: number;
+    growth: string[];
+    ledger: { wage: number; sponsor: number; tax: number; agent: number; upkeep: number; net: number; balance: number };
+  };
   seasonYear: number;
   age: number;
   clubId: string;
@@ -359,6 +377,22 @@ export interface CareerSummary {
 }
 
 export interface CareerState {
+  ambition?: Ambition;
+  objective?: Objective;
+  streak?: number;
+  publicPromise?: boolean;
+  focusRun?: number[];
+  growthLog?: string[];
+  firstWage?: number;
+  firstClub?: string;
+  adaptation?: number;
+  previousContract?: Contract;
+  previousTenure?: number;
+  previousTrust?: number;
+  openingReputation?: number;
+  marketBoost?: number;
+  leagueSwing?: number;
+  cupResult?: boolean;
   id: string;
   seed: number;
   seedLabel: string;

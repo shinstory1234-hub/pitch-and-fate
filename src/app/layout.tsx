@@ -1,18 +1,7 @@
 import type { Metadata } from 'next';
-import { Barlow_Condensed, Noto_Sans_KR } from 'next/font/google';
+import '@fontsource-variable/noto-sans-kr';
+import '@fontsource/barlow-condensed/latin-800.css';
 import './globals.css';
-
-const notoSansKr = Noto_Sans_KR({
-  variable: '--font-sans-kr',
-  subsets: ['latin'],
-  weight: ['400', '500', '700', '900'],
-});
-
-const barlowCondensed = Barlow_Condensed({
-  variable: '--font-display',
-  subsets: ['latin'],
-  weight: ['600', '700', '800'],
-});
 
 export const metadata: Metadata = {
   title: 'PITCH & FATE — 축구선수 커리어 게임',
@@ -26,7 +15,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ko" className={`${notoSansKr.variable} ${barlowCondensed.variable}`}>
+    <html lang="ko">
       <body>{children}</body>
     </html>
   );

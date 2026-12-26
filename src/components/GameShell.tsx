@@ -1,5 +1,7 @@
 'use client';
 
+import { Plan, Midpoint, Scout, Review } from './CareerPlan';
+import { budget } from '@/engine/strategy';
 import React, { useState, useSyncExternalStore } from 'react';
 import {
   Activity,
@@ -132,7 +134,7 @@ export function GameShell() {
   const [activeTab, setActiveTab] = useState<'PLAY' | 'STAFF' | 'HISTORY' | 'NEWS'>('PLAY');
   const [mobileSection, setMobileSection] = useState<'PLAY' | 'DOSSIER' | 'STAFF' | 'HISTORY' | 'NEWS'>('PLAY');
   const [dossierTab, setDossierTab] = useState<'STATS' | 'CLUB'>('STATS');
-  const [showBriefing, setShowBriefing] = useState(true);
+  const [showBriefing, setShowBriefing] = useState(false);
   const [confirmRetire, setConfirmRetire] = useState(false);
 
   const commitCareer = (next: CareerState) => {
@@ -145,7 +147,7 @@ export function GameShell() {
       saveActiveCareer(next);
     }
     if (phaseChanged && typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'instant' });
     }
   };
 
@@ -158,10 +160,10 @@ export function GameShell() {
             <div className="brand-lockup">
               <span className="brand-mark">PF</span>
               <span className="brand-title">PITCH &amp; FATE</span>
-              <span className="brand-sub">1인 축구 커리어 전략 시뮬레이션</span>
+              <span className="brand-sub">선수 커리어</span>
             </div>
             <div className="topbar-meta">
-              <span className="topbar-chip">로그인 없이 플레이</span>
+              <span className="topbar-chip">이 기기에 자동 저장</span>
             </div>
           </div>
         </header>
@@ -169,7 +171,12 @@ export function GameShell() {
           savedCareer={savedCareer}
           hallOfFame={hallOfFame}
           onResume={() => {
-            if (savedCareer) setCareer(savedCareer);
+            if (savedCareer) {
+              setActiveTab('PLAY');
+              setMobileSection('PLAY');
+              setCareer(savedCareer);
+              window.scrollTo(0,0);
+            }
           }}
           onStartCareer={(newCareer) => {
             setActiveTab('PLAY');
@@ -305,7 +312,7 @@ export function GameShell() {
             <div>
               <div className="meter-row-head">
                 <span>피로도 / 부상 위험</span>
-                <strong className="num" style={{ color: career.fatigue >= 70 ? '#f87171' : career.fatigue >= 50 ? '#fbbf24' : '#4ade80' }}>
+                <strong className="num" style={{ color: career.fatigue >= 70 ? '#f87171' : career.fatigue >= 50 ? '#fbbf24' : '#63eac4' }}>
                   {career.fatigue} / 100
                 </strong>
               </div>
@@ -315,7 +322,7 @@ export function GameShell() {
                   style={{
                     width: `${career.fatigue}%`,
                     background:
-                      career.fatigue >= 70 ? '#ef4444' : career.fatigue >= 50 ? '#f59e0b' : '#22c55e',
+                      career.fatigue >= 70 ? '#ef4444' : career.fatigue >= 50 ? '#f59e0b' : '#41d9b2',
                   }}
                 />
               </div>
@@ -324,7 +331,7 @@ export function GameShell() {
             <div>
               <div className="meter-row-head">
                 <span>감독 신뢰도</span>
-                <strong className="num" style={{ color: career.trust < 35 ? '#f87171' : '#4ade80' }}>
+                <strong className="num" style={{ color: career.trust < 35 ? '#f87171' : '#63eac4' }}>
                   {career.trust} / 100
                 </strong>
               </div>
@@ -333,7 +340,7 @@ export function GameShell() {
                   className="meter-fill"
                   style={{
                     width: `${career.trust}%`,
-                    background: career.trust < 35 ? '#ef4444' : '#22c55e',
+                    background: career.trust < 35 ? '#ef4444' : '#41d9b2',
                   }}
                 />
               </div>
@@ -371,8 +378,8 @@ export function GameShell() {
             </div>
             <div>
               <div style={{ color: 'var(--ink-tertiary)' }}>보유 자산</div>
-              <strong className="display-num" style={{ fontSize: '1.05rem', color: '#4ade80' }}>
-                {career.wealth.toFixed(1)}억
+              <strong className="display-num" style={{ fontSize: '1.05rem', color: '#63eac4' }}>
+                {career.wealth.toFixed(2)}억
               </strong>
             </div>
           </div>
@@ -421,7 +428,7 @@ export function GameShell() {
                         border: '1px solid var(--border-subtle)',
                       }}
                     >
-                      <strong style={{ color: t.category === 'DOUBLE_EDGED' ? '#fbbf24' : '#4ade80' }}>
+                      <strong style={{ color: t.category === 'DOUBLE_EDGED' ? '#fbbf24' : '#63eac4' }}>
                         {t.name}
                       </strong>
                       <div style={{ color: 'var(--ink-secondary)', marginTop: 2 }}>
@@ -589,10 +596,10 @@ export function GameShell() {
             <div className="sheet-header">
               <div>
                 <div className="section-kicker" style={{ color: '#38bdf8' }}>
-                  {career.seasonYear} 시즌 겨울 이적시장
+                  {career.seasonYear} 시즌 전반기 결산
                 </div>
                 <h2 style={{ fontSize: '1.35rem', fontWeight: 900, marginTop: 3 }}>
-                  전반기 중간 결산 &amp; 겨울 전략 선택
+                  겨울 이적시장
                 </h2>
               </div>
               <button
@@ -604,6 +611,7 @@ export function GameShell() {
               </button>
             </div>
 
+            <Midpoint s={career}/>
             {career.lastEventMessage && (
               <div className="diag-item" style={{ marginBottom: 14 }}>
                 <div style={{ fontSize: '0.86rem', fontWeight: 700 }}>{career.lastEventMessage}</div>
@@ -620,7 +628,7 @@ export function GameShell() {
               </div>
               <div className="stat-mini-cell">
                 <span className="stat-mini-label">전반기 평균 평점</span>
-                <span className="stat-mini-val" style={{ color: Number(avgHalf) >= 7.2 ? '#4ade80' : '#ffffff' }}>
+                <span className="stat-mini-val" style={{ color: Number(avgHalf) >= 7.2 ? '#63eac4' : '#ffffff' }}>
                   {avgHalf}
                 </span>
               </div>
@@ -652,7 +660,7 @@ export function GameShell() {
                   id="btn-winter-rehab"
                   type="button"
                   className="choice-card"
-                  disabled={career.wealth < 0.5}
+                  disabled={career.winterActionUsed || career.wealth < 0.5}
                   onClick={() => commitCareer(handleWinterDecision(career, 'MEDICAL_CAMP'))}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -660,11 +668,11 @@ export function GameShell() {
                     <span className="badge badge-green">-0.5억</span>
                   </div>
                   <div style={{ fontSize: '0.75rem', color: 'var(--ink-secondary)', marginTop: 4 }}>
-                    피로 -24 회복 후 후반기 돌입
+                    {career.winterActionUsed?'이번 겨울의 행동을 이미 사용했습니다.':'피로 -24, 부상 기간 4주 단축 후 후반기 시작'}
                   </div>
                   {career.wealth < 0.5 && (
                     <span className="disabled-reason">
-                      자산 부족: 0.5억 필요, 현재 {career.wealth.toFixed(1)}억
+                      자산 부족: 0.5억 필요, 현재 {career.wealth.toFixed(2)}억
                     </span>
                   )}
                 </button>
@@ -741,6 +749,7 @@ export function GameShell() {
                             <span>초안 연봉 <strong>{offer.baseWage}억</strong></span>
                             <span>{TACTIC_INFO[oc.tactic].short} 전술</span>
                           </div>
+                          <Scout s={career} o={offer}/>
                           {offer.blockedByClub && (
                             <div style={{ fontSize: '0.76rem', color: '#f87171', fontWeight: 700, marginTop: 6, display: 'flex', alignItems: 'center', gap: 4 }}>
                               <Lock size={12} /> {offer.blockReason}
@@ -775,7 +784,7 @@ export function GameShell() {
             <div className="sheet-elevated">
               <div className="sheet-header">
                 <div>
-                  <div className="section-kicker" style={{ color: '#4ade80' }}>
+                  <div className="section-kicker" style={{ color: '#63eac4' }}>
                     {latestSeason.seasonYear} 시즌 최종 결산
                   </div>
                   <h2 style={{ fontSize: '1.42rem', fontWeight: 900, marginTop: 3 }}>
@@ -801,7 +810,7 @@ export function GameShell() {
                 </div>
                 <div className="stat-mini-cell">
                   <span className="stat-mini-label">시즌 평균 평점</span>
-                  <span className="stat-mini-val" style={{ color: latestSeason.avgRating >= 7.3 ? '#4ade80' : '#ffffff' }}>
+                  <span className="stat-mini-val" style={{ color: latestSeason.avgRating >= 7.3 ? '#63eac4' : '#ffffff' }}>
                     {latestSeason.avgRating.toFixed(2)}
                   </span>
                 </div>
@@ -810,7 +819,7 @@ export function GameShell() {
                     <span className="stat-mini-label">골 / 도움 (xG차)</span>
                     <span className="stat-mini-val">
                       {latestSeason.metrics.goals} / {latestSeason.metrics.assists}{' '}
-                      <span style={{ fontSize: '0.82rem', color: latestSeason.metrics.xgDelta >= 0 ? '#4ade80' : '#f87171' }}>
+                      <span style={{ fontSize: '0.82rem', color: latestSeason.metrics.xgDelta >= 0 ? '#63eac4' : '#f87171' }}>
                         ({latestSeason.metrics.xgDelta >= 0 ? `+${latestSeason.metrics.xgDelta}` : latestSeason.metrics.xgDelta})
                       </span>
                     </span>
@@ -842,6 +851,7 @@ export function GameShell() {
                 )}
               </div>
 
+              <Review record={latestSeason}/>
               {(latestSeason.trophies.length > 0 || latestSeason.awards.length > 0) && (
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border-subtle)' }}>
                   {latestSeason.trophies.map((t, i) => (
@@ -931,6 +941,7 @@ export function GameShell() {
                             <span>바이아웃 <strong>{offer.buyout}억</strong></span>
                             <span>{TACTIC_INFO[oc.tactic].short} 전술</span>
                           </div>
+                          <Scout s={career} o={offer}/>
                           {offer.blockedByClub && (
                             <div style={{ fontSize: '0.76rem', color: '#f87171', fontWeight: 700, marginTop: 6, display: 'flex', alignItems: 'center', gap: 4 }}>
                               <Lock size={12} /> {offer.blockReason}
@@ -961,8 +972,8 @@ export function GameShell() {
     const warnCount = career.diagnostics.filter((d) => d.severity === 'DANGER' || d.severity === 'WARN').length;
 
     return (
-      <div className="stage-enter" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {/* Compact Collapsible Coach Briefing */}
+      <div className="stage-enter preseason" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <Plan s={career} choose={commitCareer}/>
         <div className="sheet" style={{ padding: '14px 18px' }}>
           <button
             type="button"
@@ -978,7 +989,7 @@ export function GameShell() {
             }}
           >
             <span className="sheet-title" style={{ fontSize: '0.96rem' }}>
-              <ClipboardList size={17} color="#4ade80" /> {career.seasonYear} 프리시즌 코치 브리핑
+              <ClipboardList size={17} color="#63eac4" /> 코치 의견
               {warnCount > 0 && <span className="badge badge-amber">주의 {warnCount}건</span>}
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.78rem', color: 'var(--ink-secondary)' }}>
@@ -1006,9 +1017,9 @@ export function GameShell() {
         <div className="sheet-elevated">
           <div className="sheet-header">
             <div>
-              <div className="section-kicker" style={{ color: '#4ade80' }}>프리시즌 준비</div>
+
               <h2 className="sheet-title" style={{ marginTop: 3, fontSize: '1.16rem' }}>
-                <Sliders size={18} color="#4ade80" /> 시즌 훈련 · 집중 육성 · 역할 전환
+                <Sliders size={18} color="#63eac4" /> 훈련 강도　<small>반시즌 기준</small>
               </h2>
             </div>
             <span className="badge badge-muted">팀 전술: {TACTIC_INFO[club.tactic].name}</span>
@@ -1016,15 +1027,13 @@ export function GameShell() {
 
           {/* 1. Training Preset */}
           <div style={{ marginBottom: 20 }}>
-            <div style={{ fontWeight: 800, fontSize: '0.85rem', color: 'var(--ink-secondary)', marginBottom: 9 }}>
-              1. 훈련 강도 프리셋
-            </div>
-            <div className="mode-grid">
+
+            <div className="mode-grid loads">
               {(
                 [
-                  { id: 'INTENSE', title: '고강도 육성', chip1: '성장 +32%', chip2: '피로 +18', chip2Cls: 'badge-red' },
-                  { id: 'BALANCED', title: '밸런스 훈련', chip1: '표준 성장', chip2: '피로 +8', chip2Cls: 'badge-blue' },
-                  { id: 'RECOVERY', title: '몸 관리·회복', chip1: '성장 -32%', chip2: '피로 -14', chip2Cls: 'badge-green' },
+                  { id: 'INTENSE', title: '고강도', chip1: '성장 +23%', chip2: '피로 +18', chip2Cls: 'badge-red' },
+                  { id: 'BALANCED', title: '균형', chip1: '표준 성장', chip2: '피로 +8', chip2Cls: 'badge-blue' },
+                  { id: 'RECOVERY', title: '회복', chip1: '성장 -24%', chip2: '피로 -14', chip2Cls: 'badge-green' },
                 ] as { id: TrainingPreset; title: string; chip1: string; chip2: string; chip2Cls: string }[]
               ).map((p) => (
                 <button
@@ -1045,21 +1054,23 @@ export function GameShell() {
             </div>
           </div>
 
-          {/* 2. Focus 2 Stats */}
+          <details className="more setup">
+            <summary>{career.focusStats.map(i=>statLabels[i]).join(' / ')} 훈련　{career.roleTrainingTargetId ? getRoleById(career.roleTrainingTargetId).name+' 전환 중':'역할 조정'}<ChevronDown size={16}/></summary>
+            <p>같은 능력을 계속 훈련하면 집중 효과가 줄어듭니다. 한 시즌 쉬면 회복됩니다. 역할 전환은 기본 두 번의 반시즌 훈련이 필요합니다.</p>
           <div style={{ marginBottom: 20 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 9 }}>
               <span style={{ fontWeight: 800, fontSize: '0.85rem', color: 'var(--ink-secondary)' }}>
-                2. 집중 육성 스탯 2개
+                집중 육성 2개
               </span>
               <span style={{ fontSize: '0.75rem', color: '#facc15', fontWeight: 700 }}>
                 <Sparkles size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-                리그 필수: {statLabels[league.requiredStatIndices[0]]}, {statLabels[league.requiredStatIndices[1]]}
+                {career.position==='GK'?'골키퍼 전용 훈련':`리그 필수　${statLabels[league.requiredStatIndices[0]]}, ${statLabels[league.requiredStatIndices[1]]}`}
               </span>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {statLabels.map((lbl, idx) => {
                 const active = career.focusStats.includes(idx);
-                const isLeagueReq = league.requiredStatIndices.includes(idx);
+                const isLeagueReq = career.position!=='GK' && league.requiredStatIndices.includes(idx);
                 return (
                   <button
                     key={lbl}
@@ -1070,7 +1081,7 @@ export function GameShell() {
                     {isLeagueReq && <Star size={12} fill="currentColor" />}
                     {lbl}
                     <span className="display-num" style={{ opacity: 0.85 }}>
-                      {statValues[idx]}
+                      {statValues[idx]}{(career.focusRun?.[idx]??0)>0?' ↓':''}
                     </span>
                   </button>
                 );
@@ -1081,7 +1092,7 @@ export function GameShell() {
           {/* 3. Role Conversion Training */}
           <div style={{ marginBottom: 22 }}>
             <div style={{ fontWeight: 800, fontSize: '0.85rem', color: 'var(--ink-secondary)', marginBottom: 9 }}>
-              3. 전술 적응용 역할 전환 훈련
+              역할 전환
             </div>
             <div className="mode-grid">
               {allPosRoles.map((r) => {
@@ -1107,12 +1118,12 @@ export function GameShell() {
                       <strong style={{ fontSize: '0.88rem', color: '#ffffff' }}>{r.name}</strong>
                       <span className={`badge ${compatBadgeClass(rCompat)}`}>궁합 {rCompat}</span>
                     </div>
-                    <div style={{ fontSize: '0.74rem', color: isTarget ? '#4ade80' : 'var(--ink-secondary)', marginTop: 6 }}>
+                    <div style={{ fontSize: '0.74rem', color: isTarget ? '#63eac4' : 'var(--ink-secondary)', marginTop: 6 }}>
                       {isCurrent
-                        ? '현재 장착 중인 역할'
+                        ? '현재 역할'
                         : isTarget
                           ? `전환 훈련 예약됨 (${career.roleTrainingProgress}/2)`
-                          : '클릭해 역할 전환 훈련 예약'}
+                          : '전환 훈련 선택'}
                     </div>
                   </button>
                 );
@@ -1120,13 +1131,13 @@ export function GameShell() {
             </div>
           </div>
 
-          {/* Kickoff CTA */}
+          </details>
           <button
             id="btn-start-first-half"
             className="btn btn-primary btn-lg btn-block"
             onClick={() => commitCareer(startSeasonFirstHalf(career))}
           >
-            <Flame size={18} /> {career.seasonYear} 시즌 전반기 킥오프 <ArrowRight size={18} />
+            <Flame size={18} /> {career.seasonYear} 시즌 시작 <ArrowRight size={18} />
           </button>
         </div>
       </div>
@@ -1134,13 +1145,14 @@ export function GameShell() {
   };
 
   /* ==================== STAFF TAB ==================== */
+  const projection = budget(career);
   const renderStaffTab = () => (
     <div className="sheet-elevated stage-enter">
       <div className="sheet-header">
         <div>
-          <div className="section-kicker" style={{ color: '#4ade80' }}>개인 스태프</div>
+          <div className="section-kicker" style={{ color: '#63eac4' }}>개인 스태프</div>
           <h2 className="sheet-title" style={{ marginTop: 3 }}>
-            <Briefcase size={18} color="#4ade80" /> 개인 스태프 팀 빌딩
+            <Briefcase size={18} color="#63eac4" /> 개인 스태프 팀 빌딩
           </h2>
         </div>
         <div style={{ textAlign: 'right', fontSize: '0.8rem' }}>
@@ -1153,7 +1165,11 @@ export function GameShell() {
         </div>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <div className="midpoint">
+        <strong>시즌 예상 순수입 {projection.net}억　/　정산 후 {projection.balance}억</strong>
+        <p>명성과 리그 평판 기준 예상 후원금 {projection.sponsor}억. 스태프는 시즌 시작 전에만 변경할 수 있습니다.</p>
+      </div>
+      <div style={{ display:'flex',flexDirection:'column',gap:18 }}>
         {(
           [
             { key: 'agent', title: '에이전트 (협상 인내심 · 빅클럽 오퍼)' },
@@ -1169,12 +1185,12 @@ export function GameShell() {
             <div className="form-grid-2">
               {STAFF_CATALOG[group.key].map((item) => {
                 const selected = career.staff[group.key] === item.tier;
-                const cantAfford = item.annualCost > career.wealth + career.contract.wage * 0.7;
+                const cantAfford = item.tier>career.staff[group.key] && budget(career,{...career.staff,[group.key]:item.tier}).balance<0;
                 return (
                   <button
                     key={item.tier}
                     type="button"
-                    disabled={cantAfford && !selected}
+                    disabled={career.phase!=='PRESEASON' || cantAfford}
                     className={`choice-card ${selected ? 'selected' : ''}`}
                     style={{ padding: '12px 14px' }}
                     onClick={() => handleStaffChange(group.key, item.tier)}
@@ -1194,7 +1210,7 @@ export function GameShell() {
                     </div>
                     {cantAfford && !selected && (
                       <span className="disabled-reason">
-                        자산 부족: 연 {item.annualCost}억 유지비를 현재 자산 {career.wealth.toFixed(1)}억과 예상 수입으로 감당할 수 없습니다.
+                        자산 부족: 연 {item.annualCost}억 유지비를 현재 자산 {career.wealth.toFixed(2)}억과 예상 수입으로 감당할 수 없습니다.
                       </span>
                     )}
                   </button>
@@ -1225,6 +1241,10 @@ export function GameShell() {
         </div>
       ) : (
         <>
+          <details className="more">
+            <summary>시즌별 목표와 정산 내역 <ChevronDown size={16}/></summary>
+            {career.history.slice().reverse().map(r=><div key={r.seasonYear}><strong>{r.seasonYear}　{r.clubName}</strong><Review record={r}/></div>)}
+          </details>
           <p className="table-scroll-hint">표는 좌우로 밀어서 볼 수 있습니다.</p>
           <div className="table-scroll">
           <table className="data-table">
@@ -1255,10 +1275,10 @@ export function GameShell() {
                   <td className="num">{r.age}</td>
                   <td style={{ fontWeight: 700 }}>{r.clubName}</td>
                   <td className="num">
-                    {r.ovrStart}→<strong style={{ color: '#4ade80' }}>{r.ovrEnd}</strong>
+                    {r.ovrStart}→<strong style={{ color: '#63eac4' }}>{r.ovrEnd}</strong>
                   </td>
                   <td className="num">{r.apps}</td>
-                  <td className="num" style={{ fontWeight: 800, color: r.avgRating >= 7.3 ? '#4ade80' : 'inherit' }}>
+                  <td className="num" style={{ fontWeight: 800, color: r.avgRating >= 7.3 ? '#63eac4' : 'inherit' }}>
                     {r.avgRating.toFixed(2)}
                   </td>
                   <td className="num">
@@ -1288,7 +1308,7 @@ export function GameShell() {
     <div className="sheet-elevated stage-enter">
       <div className="sheet-header">
         <span className="sheet-title">
-          <Newspaper size={18} color="#4ade80" /> 언론 보도 &amp; 라커룸 타임라인
+          <Newspaper size={18} color="#63eac4" /> 언론 보도 &amp; 라커룸 타임라인
         </span>
         <span className="badge badge-muted">{career.news.length}건</span>
       </div>

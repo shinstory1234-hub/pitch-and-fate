@@ -1,3 +1,5 @@
+import { identity } from './strategy';
+import { budget, competition, goals, review } from './strategy';
 import { createClutchMatch, resolveClutchChoice } from './clutchEngine';
 import {
   generateCrisisEvent,
@@ -28,7 +30,6 @@ import {
   COMPAT_META,
   LEAGUES,
   SCENARIOS,
-  STAFF_CATALOG,
   TACTIC_INFO,
   TRAITS,
   arrayToStats,
@@ -380,7 +381,7 @@ export function updatePreseasonConfig(
       next.roleTrainingProgress = 0;
     }
   }
-  if (patch.staff) next.staff = patch.staff;
+  if (patch.staff && state.phase==='PRESEASON') next.staff = patch.staff;
   next.diagnostics = computeDiagnostics(next);
   return next;
 }
@@ -403,43 +404,16 @@ function simulateHalfMetrics(
   const compatMeta = COMPAT_META[compat];
   const statArr = statsToArray(state.stats);
 
-  // Check injury outage from previous event
-  let missedRatio = 0;
+  const ovrGap = clamp(state.ovr - club.avgOvr, -10, 10);
+  const duel = competition(state, club.id, state.contract.squadRole, compat, state.trust);
+  const missed = Math.min(20,state.activeInjury?.weeksOut ?? 0);
+  const available = 20 - missed;
+  const apps = Math.round(clamp(duel.apps + rng.int(-2,2), 2, 20) * available / 20);
+  const starts = Math.round(apps * duel.share);
   if (state.activeInjury) {
-    missedRatio = clamp(state.activeInjury.weeksOut / 22, 0.15, 0.85);
+    state.activeInjury.weeksOut -= missed;
+    if (state.activeInjury.weeksOut <= 0) state.activeInjury = undefined;
   }
-
-  // Playing time depends on squad role + trust + OVR vs club avgOvr
-  const ovrGap = state.ovr - club.avgOvr;
-  const roleBaseApps =
-    state.contract.squadRole === 'KEY'
-      ? 20
-      : state.contract.squadRole === 'STARTER'
-        ? 17
-        : state.contract.squadRole === 'ROTATION'
-          ? 11
-          : 5;
-  const trustFactor = state.trust < 30 ? 0.55 : state.trust > 75 ? 1.15 : 1.0;
-  const rawApps = Math.round(
-    clamp(roleBaseApps * trustFactor + ovrGap * 0.45 + rng.int(-2, 2), 2, 23) * (1 - missedRatio)
-  );
-  const apps = Math.max(1, rawApps);
-  const starts = Math.max(
-    0,
-    Math.min(
-      apps,
-      Math.round(
-        apps *
-          (state.contract.squadRole === 'KEY'
-            ? 0.94
-            : state.contract.squadRole === 'STARTER'
-              ? 0.82
-              : state.contract.squadRole === 'ROTATION'
-                ? 0.48
-                : 0.18)
-      )
-    )
-  );
 
   // League cutline penalty
   const [req1, req2] = league.requiredStatIndices;
@@ -457,8 +431,8 @@ function simulateHalfMetrics(
 
   // Match rating calculation
   let baseRating =
-    6.45 +
-    ovrGap * 0.065 +
+    6.65 - (state.adaptation ?? 0) - Math.max(0,state.fatigue-65)*0.008 +
+    ovrGap * 0.046 +
     compatMeta.ratingBonus +
     state.form * 0.22 -
     cutlinePen -
@@ -551,7 +525,7 @@ function simulateHalfMetrics(
     (state.traits.includes('GLASS_GENIUS') ? 1.55 : 1.0) *
     Math.max(0.4, 1 - state.staff.medical * 0.18);
 
-  if (!state.activeInjury && rng.chance(injBaseChance * injMult)) {
+  if (apps && !state.activeInjury && rng.chance(injBaseChance * injMult)) {
     const severe = rng.chance(projectedFatigue >= 82 ? 0.3 : 0.12);
     if (severe) {
       injuryMsg = '장기 부상(십자인대/발목) 발생! 24주 결장 및 스피드 -2 영구 감소';
@@ -572,9 +546,9 @@ function simulateHalfMetrics(
     apps,
     starts,
     avgRating,
-    metrics,
+    metrics: apps ? metrics : emptyMetrics(),
     fatigueGain: Math.round(fatigueGain),
-    trustDelta,
+    trustDelta: apps ? trustDelta : 0,
     injuryMsg,
   };
 }
@@ -587,6 +561,7 @@ function applyStatGrowth(state: CareerState, halfApps: number, avgRating: number
 
   // Age curve: peak growth 18..23, slow 24..28, plateau 29..30, decline 31+
   if (state.age >= 31) {
+    state.growthLog?.push(`${state.half===1?'전':'후'}반기　만 ${state.age}세 신체 능력 하락 / 의료팀 ${state.staff.medical}단계`);
     const declineBase = (state.age - 30) * (state.difficulty === 'HARDCORE' ? 0.9 : 0.65);
     const medicalShield = state.staff.medical === 3 ? 0.5 : state.staff.medical === 2 ? 0.72 : 1.0;
     const decline = declineBase * medicalShield;
@@ -601,28 +576,29 @@ function applyStatGrowth(state: CareerState, halfApps: number, avgRating: number
     return `만 ${state.age}세 노쇠 진행 (신체 능력치 소폭 하락)`;
   }
 
-  const ceilingRoom = Math.max(0.12, (state.hiddenPotential - state.ovr) / 22);
-  const ageMult = state.age <= 21 ? 1.28 : state.age <= 25 ? 1.0 : 0.62;
-  const playMult = clamp(halfApps / 14, 0.25, 1.35);
-  const ratingMult = clamp((avgRating - 5.8) / 1.2, 0.45, 1.45);
-  const presetMult =
-    state.trainingPreset === 'INTENSE' ? 1.32 : state.trainingPreset === 'BALANCED' ? 1.0 : 0.68;
-  const coachMult = 1 + state.staff.coach * 0.14;
-  const traitMult = state.traits.includes('GLASS_GENIUS') ? 1.28 : 1.0;
-
-  const baseGain = 2.1 * ceilingRoom * ageMult * playMult * ratingMult * compatMeta.growthMult * presetMult * coachMult * traitMult;
-
-  const [f1, f2] = state.focusStats;
-  const focusBoost = state.traits.includes('TRAINING_MANIAC') ? 1.2 : 1.0;
-
-  for (let i = 0; i < 6; i++) {
-    if (i === f1 || i === f2) {
-      arr[i] += baseGain * 1.45 * focusBoost * rng.float(0.85, 1.2);
-    } else {
-      arr[i] += baseGain * 0.42 * rng.float(0.6, 1.15);
-    }
+  const room = clamp((state.hiddenPotential-state.ovr)/13, 0, 1);
+  const age = state.age <= 22 ? 1 : state.age <= 26 ? 0.86 : 0.57;
+  const exposure = state.contract.squadRole === 'BENCH' ? 0.54 : state.contract.squadRole==='ROTATION' ? .91 : 1;
+  const time = clamp(halfApps / 15, 0.12, 1.08) * exposure;
+  const rating = clamp(1 + (avgRating-6.7)*0.13,0.84,1.12);
+  const load = state.trainingPreset === 'INTENSE' ? 1.23 : state.trainingPreset === 'RECOVERY' ? 0.76 : 1;
+  const fatigue = 1 - Math.max(0,state.fatigue-60)*0.006;
+  const fit = 1+(compatMeta.growthMult-1)*0.44;
+  const coach = 1+state.staff.coach*0.08;
+  const talent = state.traits.includes('GLASS_GENIUS') ? 1.14 : 1;
+  const base = Math.min(3.25,2.85*age*room*time*rating*load*fatigue*fit*coach*talent*(1-(state.adaptation??0)/2));
+  const runs = state.focusRun ?? Array(6).fill(0);
+  const cap = state.age < 24 ? 94 : 99;
+  for (let i=0;i<6;i++) {
+    const focus = state.focusStats.includes(i);
+    const multiplier = focus ? 1.31 - Math.min(0.36, runs[i]*0.06) : 0.78;
+    const bonus = focus && state.traits.includes('TRAINING_MANIAC') ? 1.15 : 1;
+    const gain = base * multiplier * bonus * (arr[i] >= 88 ? .68 : 1);
+    arr[i] = Math.min(Math.max(cap,arr[i]),arr[i]+Math.floor(gain+rng.next()));
+    runs[i] = focus ? runs[i]+1 : 0;
   }
-
+  state.focusRun = runs;
+  (state.growthLog ??= []).push(`${state.half===1?'전':'후'}반기  ${halfApps}경기 / 평점 ${halfApps?avgRating:'—'} / 궁합 ${compat} / 피로 ${state.fatigue}${state.adaptation?' / 이적 적응 중':''}`);
   state.stats = arrayToStats(arr);
   const newOvr = calculateOvr(state.position, state.stats);
   const delta = newOvr - state.ovr;
@@ -631,11 +607,71 @@ function applyStatGrowth(state: CareerState, halfApps: number, avgRating: number
   return delta > 0 ? `OVR +${delta} 상승 (${newOvr})` : `OVR 유지 (${newOvr})`;
 }
 
+function closeHalf(next:CareerState,sim:ReturnType<typeof simulateHalfMetrics>,rng:SeededRng) {
+  applyStatGrowth(next,sim.apps,sim.avgRating,rng);
+  if (sim.injuryMsg) {
+    const severe = sim.injuryMsg.includes('장기');
+    next.activeInjury = {
+      name: severe ? '십자인대/발목 중상' : '근육 파열',
+      weeksOut: severe ? 24 : 6,
+      severity: severe ? 'SEVERE' : 'MODERATE',
+      permanentDrop: severe ? '스피드 -2' : undefined,
+    };
+    if (severe) {
+      const arr = statsToArray(next.stats);
+      arr[0] = Math.max(25, arr[0] - 2);
+      next.stats = arrayToStats(arr);
+      next.ovr = calculateOvr(next.position, next.stats);
+    }
+    next.news.unshift({
+      id: `inj_${next.seasonYear}_${next.half}_${rng.int(100, 999)}`,
+      seasonYear: next.seasonYear,
+      phaseLabel: next.half===1?'전반기':'후반기',
+      source: '메디컬 데스크',
+      headline: `${next.name}, ${sim.injuryMsg}`,
+      tone: 'CRITICAL',
+    });
+  }
+
+  // Role change training progress
+  if (next.roleTrainingTargetId) {
+    const step =
+      next.staff.coach >= 2 || next.traits.includes('TACTICAL_CHAMELEON') ? 2 : 1;
+    next.roleTrainingProgress += step;
+    if (next.roleTrainingProgress >= 2) {
+      next.roleId = next.roleTrainingTargetId;
+      next.roleTrainingTargetId = undefined;
+      next.roleTrainingProgress = 0;
+      next.news.unshift({
+        id: `role_${next.seasonYear}_${next.half}`,
+        seasonYear: next.seasonYear,
+        phaseLabel: next.half===1?'전반기':'후반기',
+        source: '전술 리포트',
+        headline: `${next.name}, 새 역할 [${getRoleById(next.roleId).name}] 완벽 습득!`,
+        tone: 'POSITIVE',
+      });
+    }
+  }
+
+  next.adaptation = 0;
+
+}
+
 export function startSeasonFirstHalf(state: CareerState): CareerState {
   const next = structuredClone(state);
   const rng = new SeededRng(next.rngState);
 
   next.half = 1;
+  next.objective = goals(next).find(g=>g.kind===next.ambition) ?? goals(next)[0];
+  next.publicPromise = false;
+  next.streak = 0;
+  next.leagueSwing = 0;
+  next.cupResult = undefined;
+  next.openingReputation = next.reputation;
+  next.firstClub = next.contract.clubId;
+  next.firstWage = next.contract.wage;
+  next.growthLog = [];
+  next.marketBoost = 0;
   next.seasonOvrStart = next.ovr;
   next.winterActionUsed = false;
   next.clutchBonusRating = 0;
@@ -654,53 +690,7 @@ export function startSeasonFirstHalf(state: CareerState): CareerState {
     next.trust = Math.max(55, next.trust);
   }
 
-  if (sim.injuryMsg) {
-    const severe = sim.injuryMsg.includes('장기');
-    next.activeInjury = {
-      name: severe ? '십자인대/발목 중상' : '근육 파열',
-      weeksOut: severe ? 24 : 6,
-      severity: severe ? 'SEVERE' : 'MODERATE',
-      permanentDrop: severe ? '스피드 -2' : undefined,
-    };
-    if (severe) {
-      const arr = statsToArray(next.stats);
-      arr[0] = Math.max(25, arr[0] - 2);
-      next.stats = arrayToStats(arr);
-      next.ovr = calculateOvr(next.position, next.stats);
-    }
-    next.news.unshift({
-      id: `inj_${next.seasonYear}_1_${rng.int(100, 999)}`,
-      seasonYear: next.seasonYear,
-      phaseLabel: '전반기',
-      source: '메디컬 데스크',
-      headline: `${next.name}, ${sim.injuryMsg}`,
-      tone: 'CRITICAL',
-    });
-  } else {
-    next.activeInjury = undefined;
-  }
-
-  // Role change training progress
-  if (next.roleTrainingTargetId) {
-    const step =
-      next.staff.coach >= 2 || next.traits.includes('TACTICAL_CHAMELEON') ? 2 : 1;
-    next.roleTrainingProgress += step;
-    if (next.roleTrainingProgress >= 2) {
-      next.roleId = next.roleTrainingTargetId;
-      next.roleTrainingTargetId = undefined;
-      next.roleTrainingProgress = 0;
-      next.news.unshift({
-        id: `role_${next.seasonYear}_1`,
-        seasonYear: next.seasonYear,
-        phaseLabel: '전반기',
-        source: '전술 리포트',
-        headline: `${next.name}, 새 역할 [${getRoleById(next.roleId).name}] 완벽 습득!`,
-        tone: 'POSITIVE',
-      });
-    }
-  }
-
-  applyStatGrowth(next, sim.apps, sim.avgRating, rng);
+  closeHalf(next,sim,rng);
 
   // Pick a rival from the same league for First-Half Clutch Big Match
   const sameLeague = Object.values(next.clubs).filter(
@@ -710,16 +700,16 @@ export function startSeasonFirstHalf(state: CareerState): CareerState {
 
   const clutch = createClutchMatch(next, rng, {
     competition: LEAGUES[club.leagueId].name,
-    stageLabel: '전반기 최대 승부처 (더비/상위권 격돌)',
+    stageLabel: next.history.some(h=>h.clubId===rival.id)?'친정팀과의 재회':'전반기 승부처',
     opponentName: rival.name,
     opponentShort: rival.shortName,
     opponentColor: rival.primaryColor,
     opponentStrength: rival.avgOvr,
   });
 
-  next.activeClutchMatch = clutch;
+  next.activeClutchMatch = sim.apps && !sim.injuryMsg ? clutch : undefined;
   next.activeCrisis = generateCrisisEvent(next, rng);
-  next.phase = 'CLUTCH_MATCH';
+  next.phase = next.activeClutchMatch ? 'CLUTCH_MATCH' : 'CRISIS_EVENT';
   next.rngState = rng.state;
   next.diagnostics = computeDiagnostics(next);
   return next;
@@ -731,7 +721,7 @@ export function playClutchTurn(state: CareerState, choiceId: string): CareerStat
   const { match, injury } = resolveClutchChoice(next, choiceId, rng);
   next.activeClutchMatch = match;
   if (injury) {
-    next.activeInjury = injury;
+    if (!next.activeInjury || next.activeInjury.weeksOut < injury.weeksOut) next.activeInjury = injury;
     if (injury.severity === 'SEVERE') {
       const arr = statsToArray(next.stats);
       arr[0] = Math.max(25, arr[0] - 2);
@@ -756,6 +746,12 @@ export function finishClutchMatch(state: CareerState): CareerState {
   if (next.positionGroup === 'MF') next.currentHalfMetrics.keyPasses += match.keyActions * 2;
 
   const won = match.scoreFor > match.scoreAgainst;
+  if(match.matchRating>=7.5) next.streak = (next.streak ?? 0)+1;
+  if(!match.isInternational) {
+    const cup = next.half===2 && match.stageLabel.includes('컵 결승');
+    if(cup) next.cupResult=won;
+    else next.leagueSwing=(next.leagueSwing??0)+Math.sign(match.scoreFor-match.scoreAgainst);
+  }
   const ratingBoost = (match.matchRating - 6.6) * 0.22;
   next.clutchBonusRating += ratingBoost;
   next.fatigue = clamp(next.fatigue + Math.round((100 - match.playerStamina) * 0.18), 0, 100);
@@ -803,6 +799,7 @@ export function finishClutchMatch(state: CareerState): CareerState {
   next.activeClutchMatch = undefined;
 
   // Check if another clutch match is queued (e.g. Asian Games + Continental final)
+  if (match.outcomes.some(o=>o.injuryTriggered)) next.pendingClutchQueue=[];
   if (next.pendingClutchQueue.length > 0) {
     next.activeClutchMatch = next.pendingClutchQueue.shift();
     next.phase = 'CLUTCH_MATCH';
@@ -850,6 +847,7 @@ export function resolveCrisisOption(state: CareerState, optionId: string): Caree
         summaryMsg = `자신의 플레이를 지켜내며 폼을 끌어올렸습니다.`;
       }
     } else {
+      next.marketBoost = 2;
       next.reputation = clamp(next.reputation + 2, 10, 100);
       if (rng.chance(0.45)) {
         next.trust = clamp(next.trust - 8, 5, 100);
@@ -865,12 +863,12 @@ export function resolveCrisisOption(state: CareerState, optionId: string): Caree
       summaryMsg = `특성 [${TRAITS[crisis.payload.traitOffer].name}]을(를) 영구 각인했습니다!`;
     } else {
       const arr = statsToArray(next.stats);
-      arr[next.focusStats[0]] += 2;
-      arr[next.focusStats[1]] += 2;
-      next.stats = arrayToStats(arr);
+      arr[next.focusStats[0]] += 1;
+      arr[next.focusStats[1]] += 1;
+      next.stats = arrayToStats(arr.map((v,i)=>next.age<24 ? Math.min(v,Math.max(94,statsToArray(next.stats)[i])) : v));
       next.ovr = calculateOvr(next.position, next.stats);
       next.peakOvr = Math.max(next.peakOvr, next.ovr);
-      summaryMsg = '기본기 집중 훈련으로 집중 육성 2개 스탯이 +2씩 상승했습니다.';
+      summaryMsg = '기본기 집중 훈련으로 집중 육성 2개 스탯을 1씩 훈련했습니다.';
     }
   } else if (crisis.category === 'FINANCE') {
     if (optionId === 'accept_cut') {
@@ -897,6 +895,7 @@ export function resolveCrisisOption(state: CareerState, optionId: string): Caree
   } else {
     // MEDIA
     if (optionId === 'confident_quote') {
+      next.publicPromise = true;
       next.form = clamp(next.form + 1, -2, 2);
       next.reputation = clamp(next.reputation + 5, 10, 100);
       summaryMsg = '강한 자신감을 드러내며 미디어의 중심에 섰습니다 (폼 +1, 명성 +5).';
@@ -907,7 +906,7 @@ export function resolveCrisisOption(state: CareerState, optionId: string): Caree
       const arr = statsToArray(next.stats);
       arr[next.focusStats[0]] += 1;
       arr[next.focusStats[1]] += 1;
-      next.stats = arrayToStats(arr);
+      next.stats = arrayToStats(arr.map((v,i)=>next.age<24 ? Math.min(v,Math.max(94,statsToArray(next.stats)[i])) : v));
       next.ovr = calculateOvr(next.position, next.stats);
       next.form = Math.max(0, next.form);
       next.reputation = clamp(next.reputation - 2, 10, 100);
@@ -915,6 +914,7 @@ export function resolveCrisisOption(state: CareerState, optionId: string): Caree
     }
   }
 
+  next.peakOvr=Math.max(next.peakOvr,next.ovr);
   next.lastEventMessage = summaryMsg;
   next.news.unshift({
     id: `ev_${crisis.id}`,
@@ -939,11 +939,15 @@ export function handleWinterDecision(
 ): CareerState {
   const next = structuredClone(state);
   const rng = new SeededRng(next.rngState);
+  if (action !== 'PROCEED' && (next.winterActionUsed || (action === 'MEDICAL_CAMP' && next.wealth < .5))) return next;
 
   if (action === 'MEDICAL_CAMP') {
     next.fatigue = clamp(next.fatigue - 24, 0, 100);
-    next.activeInjury = undefined;
-    next.wealth = Number(Math.max(0, next.wealth - 0.5).toFixed(1));
+    if (next.activeInjury) {
+      next.activeInjury.weeksOut -= 4;
+      if(next.activeInjury.weeksOut<=0) next.activeInjury=undefined;
+    }
+    next.wealth = Number((next.wealth - 0.5).toFixed(2));
     next.lastEventMessage = '겨울 집중 재활 캠프로 피로를 대폭 회복했습니다 (피로 -24, 비용 0.5억).';
   } else if (action === 'AGENT_LEAK') {
     next.trust = clamp(next.trust - 14, 5, 100);
@@ -992,29 +996,33 @@ function runSecondHalf(state: CareerState, rng: SeededRng): CareerState {
   next.currentHalfRatingSum += sim.avgRating * sim.apps;
 
   const m = next.currentHalfMetrics;
+  const weighted = (prev:number,cur:number) => Math.round((prev*(next.currentHalfApps-sim.apps)+cur*sim.apps)/Math.max(1,next.currentHalfApps));
   m.goals += sim.metrics.goals;
   m.assists += sim.metrics.assists;
   m.xgDelta = Number((m.xgDelta + sim.metrics.xgDelta).toFixed(1));
   m.keyPasses += sim.metrics.keyPasses;
-  m.passAcc = m.passAcc ? Math.round((m.passAcc + sim.metrics.passAcc) / 2) : sim.metrics.passAcc;
+  m.passAcc = weighted(m.passAcc,sim.metrics.passAcc);
   m.tacklesWon += sim.metrics.tacklesWon;
   m.cleanSheets += sim.metrics.cleanSheets;
-  m.aerialWinPct = m.aerialWinPct
-    ? Math.round((m.aerialWinPct + sim.metrics.aerialWinPct) / 2)
-    : sim.metrics.aerialWinPct;
+  m.aerialWinPct = weighted(m.aerialWinPct,sim.metrics.aerialWinPct);
   m.saves += sim.metrics.saves;
-  m.savePct = m.savePct ? Math.round((m.savePct + sim.metrics.savePct) / 2) : sim.metrics.savePct;
+  m.savePct = weighted(m.savePct,sim.metrics.savePct);
   m.xgaPrevented = Number((m.xgaPrevented + sim.metrics.xgaPrevented).toFixed(1));
 
   next.fatigue = clamp(next.fatigue + sim.fatigueGain, 0, 100);
   next.trust = clamp(next.trust + sim.trustDelta, 5, 100);
-  applyStatGrowth(next, sim.apps, sim.avgRating, rng);
+  closeHalf(next,sim,rng);
 
+  if(next.publicPromise && sim.avgRating<6.5) {
+    next.trust=clamp(next.trust-10,5,100);
+    next.growthLog?.push('인터뷰 후 후반기 평점 6.5 미달로 신뢰 −10');
+  }
   // Queue Second-Half Clutch Big Matches
   const queue = [];
 
   // 1. Continental Cup or League Decider
-  if (club.continentalCup !== 'NONE') {
+  const reachedFinal = club.continentalCup !== 'NONE' && rng.chance(clamp(.19+(sim.avgRating-6.7)*.17+(club.avgOvr-76)*.008,.06,.56));
+  if (reachedFinal) {
     const cupName =
       club.continentalCup === 'CHAMPIONS'
         ? '유러피언 챔피언스 컵'
@@ -1028,7 +1036,7 @@ function runSecondHalf(state: CareerState, rng: SeededRng): CareerState {
     queue.push(
       createClutchMatch(next, rng, {
         competition: cupName,
-        stageLabel: `${cupName} 토너먼트 결정전`,
+        stageLabel: `${cupName} 결승`,
         opponentName: opp.name,
         opponentShort: opp.shortName,
         opponentColor: opp.primaryColor,
@@ -1043,7 +1051,7 @@ function runSecondHalf(state: CareerState, rng: SeededRng): CareerState {
     queue.push(
       createClutchMatch(next, rng, {
         competition: league.name,
-        stageLabel: '시즌 최종전 (승격·우승·잔류 분수령)',
+        stageLabel: '리그 최종전',
         opponentName: opp.name,
         opponentShort: opp.shortName,
         opponentColor: opp.primaryColor,
@@ -1073,6 +1081,7 @@ function runSecondHalf(state: CareerState, rng: SeededRng): CareerState {
     );
   }
 
+  if (!sim.apps || sim.injuryMsg) return finalizeSeason(next,rng);
   next.activeClutchMatch = queue.shift();
   next.pendingClutchQueue = queue;
   next.phase = 'CLUTCH_MATCH';
@@ -1086,9 +1095,9 @@ function finalizeSeason(state: CareerState, rng: SeededRng): CareerState {
   const club = next.clubs[next.contract.clubId];
   const league = LEAGUES[club.leagueId];
 
-  const totalApps = Math.max(1, next.currentHalfApps);
-  const rawAvg = next.currentHalfRatingSum / totalApps + next.clutchBonusRating * 0.5;
-  const avgRating = clamp(Number(rawAvg.toFixed(2)), 5.3, 9.5);
+  const totalApps = next.currentHalfApps;
+  const rawAvg = next.currentHalfRatingSum / Math.max(1,totalApps) + next.clutchBonusRating * 0.5;
+  const avgRating = totalApps ? clamp(Number(rawAvg.toFixed(2)), 5.3, 9.5) : 0;
 
   // League finish simulation
   const leagueClubs = Object.values(next.clubs)
@@ -1097,7 +1106,7 @@ function finalizeSeason(state: CareerState, rng: SeededRng): CareerState {
   const leagueTeams = Math.max(12, leagueClubs.length * 3);
   const expectedRank = Math.max(1, leagueClubs.findIndex((c) => c.id === club.id) * 2 + 1);
   const playerImpact = (avgRating - 6.8) * 2.2;
-  const leagueFinish = clamp(Math.round(expectedRank - playerImpact + rng.int(-2, 3)), 1, leagueTeams);
+  const leagueFinish = clamp(Math.round(expectedRank - playerImpact - (next.leagueSwing??0) + rng.int(-2, 3)), 1, leagueTeams);
 
   const seasonTrophies: string[] = [];
   const seasonAwards: string[] = [];
@@ -1108,38 +1117,25 @@ function finalizeSeason(state: CareerState, rng: SeededRng): CareerState {
     next.trophies.push(tName);
   }
 
-  // Continental trophy check
-  if (
-    club.continentalCup === 'CHAMPIONS' &&
-    avgRating >= 7.5 &&
-    club.avgOvr >= 82 &&
-    rng.chance(avgRating >= 8.1 ? 0.42 : 0.2)
-  ) {
-    const tName = `${next.seasonYear} 유러피언 챔피언스 컵 우승`;
-    seasonTrophies.push(tName);
-    next.trophies.push(tName);
-  } else if (
-    club.continentalCup === 'EUROPA' &&
-    avgRating >= 7.3 &&
-    rng.chance(0.28)
-  ) {
-    const tName = `${next.seasonYear} 유로파 챌린지 컵 우승`;
-    seasonTrophies.push(tName);
-    next.trophies.push(tName);
+  if (next.cupResult) {
+    const title = { CHAMPIONS:'유러피언 챔피언스 컵',EUROPA:'유로파 챌린지 컵',ASIAN:'아시안 챔피언스 컵',NONE:'' }[club.continentalCup];
+    const trophy = `${next.seasonYear} ${title} 우승`;
+    next.trophies.push(trophy);
+    seasonTrophies.push(trophy);
   }
 
   // Position-fair awards!
   const m = next.currentHalfMetrics;
-  if (next.positionGroup === 'FW' && m.goals >= (league.tier === 1 ? 22 : 18)) {
+  if (totalApps>=12 && next.positionGroup === 'FW' && m.goals >= (league.tier === 1 ? 22 : 18)) {
     seasonAwards.push(`${league.name} 득점왕 (${m.goals}골)`);
   }
-  if (next.positionGroup === 'MF' && (m.assists >= 12 || avgRating >= 7.75)) {
+  if (totalApps>=12 && next.positionGroup === 'MF' && (m.assists >= 12 || avgRating >= 7.75)) {
     seasonAwards.push(`${league.name} 올해의 플레이메이커`);
   }
-  if (next.positionGroup === 'DF' && (m.cleanSheets >= 13 || avgRating >= 7.65)) {
+  if (totalApps>=12 && next.positionGroup === 'DF' && (m.cleanSheets >= 13 || avgRating >= 7.65)) {
     seasonAwards.push(`${league.name} 올해의 수비수`);
   }
-  if (next.positionGroup === 'GK' && (m.savePct >= 78 || m.cleanSheets >= 15)) {
+  if (totalApps>=12 && next.positionGroup === 'GK' && (m.savePct >= 78 || m.cleanSheets >= 15)) {
     seasonAwards.push(`야신 골든글러브 (${league.name})`);
   }
 
@@ -1158,29 +1154,14 @@ function finalizeSeason(state: CareerState, rng: SeededRng): CareerState {
     next.awards.push(`${next.seasonYear} ${a}`);
   }
 
-  // Finances: Wage + Sponsor - Tax(22%) - Agent Fee - Staff Upkeep!
-  const grossWage = next.contract.wage;
-  const sponsorIncome =
-    next.staff.pr === 3
-      ? 13.0
-      : next.staff.pr === 2
-        ? 4.2
-        : next.staff.pr === 1
-          ? 0.9
-          : 0;
-  const agentPct = STAFF_CATALOG.agent[next.staff.agent].agentFeePct ?? 0;
-  const agentCost = grossWage * (agentPct / 100);
-  const staffCost =
-    STAFF_CATALOG.coach[next.staff.coach].annualCost +
-    STAFF_CATALOG.medical[next.staff.medical].annualCost +
-    STAFF_CATALOG.pr[next.staff.pr].annualCost;
-  const tax = (grossWage + sponsorIncome) * 0.22;
-  const netDelta = grossWage + sponsorIncome - agentCost - staffCost - tax;
-  next.wealth = Number(Math.max(0, next.wealth + netDelta).toFixed(1));
+  const reviewData = review(next,avgRating,leagueFinish);
+  const ledger = budget(next,next.staff,true);
+  next.wealth = ledger.balance;
+  const report = {...reviewData, ledger};
 
   // Save season record
   const highlight =
-    seasonAwards.length > 0
+    next.activeInjury ? `${next.activeInjury.name} 발생. 시즌 종료 시점에 회복까지 ${next.activeInjury.weeksOut}주 남았습니다.` : seasonAwards.length > 0
       ? seasonAwards[0]
       : seasonTrophies.length > 0
         ? seasonTrophies[0]
@@ -1191,10 +1172,11 @@ function finalizeSeason(state: CareerState, rng: SeededRng): CareerState {
             : '안정적인 시즌 완주';
 
   const record: SeasonRecord = {
+    report,
     seasonYear: next.seasonYear,
     age: next.age,
     clubId: club.id,
-    clubName: club.name,
+    clubName: next.firstClub && next.firstClub !== club.id ? next.clubs[next.firstClub].name+" → "+club.name : club.name,
     leagueName: league.name,
     ovrStart: next.seasonOvrStart,
     ovrEnd: next.ovr,
@@ -1209,26 +1191,44 @@ function finalizeSeason(state: CareerState, rng: SeededRng): CareerState {
     highlight,
   };
   next.history.push(record);
+  const milestone=identity(next,report.goal.kind);
+  if(milestone.count===3 && report.value>=report.goal.target) {
+    report.standing += ` ${milestone.name} 획득! ${milestone.bonus}`;
+    next.news.unshift({id:'identity_'+report.goal.kind,seasonYear:next.seasonYear,phaseLabel:'시즌 결산',
+      source:'커리어 기록',headline:`${milestone.name} 획득! 앞으로 ${milestone.bonus}`,tone:'POSITIVE'});
+  }
 
   // Off-season progression: age, contract, loan return, fatigue recovery
   next.age += 1;
   next.seasonYear += 1;
   next.seasonsAtClub += 1;
   next.contract.yearsLeft = Math.max(0, next.contract.yearsLeft - 1);
-  next.fatigue = clamp(next.fatigue - (22 + next.staff.medical * 6), 5, 100);
-  next.activeInjury = undefined;
-
+  next.fatigue = clamp(next.fatigue - (32 + next.staff.medical * 6), 5, 100);
+  if(next.activeInjury) {
+    next.activeInjury.weeksOut -= 6;
+    if(next.activeInjury.weeksOut<=0) next.activeInjury=undefined;
+  }
+  next.ambition = undefined;
+  next.objective = undefined;
   // Return from loan
   if (next.contract.isLoan && next.contract.parentClubId) {
-    next.contract.clubId = next.contract.parentClubId;
+    const parentId = next.contract.parentClubId;
+    if(next.previousContract) {
+      next.contract = {...next.previousContract,yearsLeft:Math.max(0,next.previousContract.yearsLeft-1)};
+      next.trust = next.previousTrust ?? 50;
+      next.previousContract=undefined;
+    }
+    next.contract.clubId = parentId;
     next.contract.isLoan = false;
     next.contract.parentClubId = undefined;
-    next.seasonsAtClub = 1;
+    next.seasonsAtClub = (next.previousTenure??0)+1;
   }
 
   // Korean Military Enlistment Check at age 27!
   if (next.nationality === 'KR' && next.militaryStatus === 'PENDING' && next.age >= 27) {
     next.militaryStatus = 'SERVED';
+    next.activeInjury=undefined;
+    next.seasonsAtClub=0;
     next.age += 2;
     next.seasonYear += 2;
     const arr = statsToArray(next.stats);
@@ -1253,11 +1253,11 @@ function finalizeSeason(state: CareerState, rng: SeededRng): CareerState {
   if (next.scenario && next.scenario.status === 'IN_PROGRESS') {
     const scId = next.scenario.scenarioId;
     const curLeague = LEAGUES[next.clubs[next.contract.clubId].leagueId];
-    const leagueTitles = next.trophies.filter((t) => !t.includes('아시안게임')).length;
+    const leagueTitles = next.history.filter(h=>h.leagueFinish===1).length;
 
     if (
       (scId === 'MIRACLE_4TH' && curLeague.tier === 1 && (next.contract.squadRole === 'KEY' || next.contract.squadRole === 'STARTER')) ||
-      (scId === 'GLASS_GENIUS' && (next.ovr >= 88 || next.trophies.some((t) => t.includes('챔피언스')))) ||
+      (scId === 'GLASS_GENIUS' && (next.ovr >= 88 || next.trophies.some((t) => t.includes('유러피언 챔피언스')))) ||
       (scId === 'TACTICAL_MISFIT' && avgRating >= 7.4 && (next.contract.squadRole === 'KEY' || next.contract.squadRole === 'STARTER')) ||
       (scId === 'ONE_CLUB_LEGEND' && next.ovr >= 84 && leagueTitles >= 2) ||
       (scId === 'MILITARY_TIMEATTACK' && next.militaryStatus === 'EXEMPT' && curLeague.tier === 1)
@@ -1304,6 +1304,7 @@ export function openNegotiationForOffer(
   isRenewal: boolean
 ): CareerState {
   const next = structuredClone(state);
+  if (offer.blockedByClub) return next;
   next.activeNegotiation = startNegotiation(next, offer, isRenewal);
   next.phase = 'NEGOTIATION';
   return next;
@@ -1344,16 +1345,13 @@ export function advanceNegotiation(
   askedRole: SquadRole
 ): CareerState {
   const next = structuredClone(state);
-  const rng = new SeededRng(next.rngState);
   next.activeNegotiation = submitNegotiationRound(
     next,
     askedWage,
     askedYears,
     askedBuyout,
-    askedRole,
-    rng
+    askedRole
   );
-  next.rngState = rng.state;
   return next;
 }
 
@@ -1365,7 +1363,15 @@ export function completeNegotiation(state: CareerState): CareerState {
 
   if (neg.status === 'ACCEPTED') {
     const newClub = next.clubs[neg.offer.clubId];
+    if (!neg.isRenewal) {
+      next.adaptation = newClub.leagueId===next.clubs[prevClubId].leagueId ? .08 : .23;
+    }
     if (neg.offer.isLoan) {
+      next.previousContract = {...next.contract};
+      next.previousTenure = next.seasonsAtClub;
+      next.previousTrust = next.trust;
+      next.trust=55;
+      next.seasonsAtClub=0;
       next.contract = {
         clubId: neg.offer.clubId,
         wage: neg.askedWage,
@@ -1379,7 +1385,7 @@ export function completeNegotiation(state: CareerState): CareerState {
       next.contract = {
         clubId: neg.offer.clubId,
         wage: neg.askedWage,
-        yearsLeft: neg.askedYears,
+        yearsLeft: neg.askedYears + (wasWinter?1:0),
         buyout: neg.askedBuyout,
         squadRole: neg.askedRole,
       };
@@ -1398,7 +1404,7 @@ export function completeNegotiation(state: CareerState): CareerState {
       source: '트랜스퍼 와이어',
       headline: neg.isRenewal
         ? `${next.name}, ${newClub.name}와 재계약 체결 (연봉 ${neg.askedWage}억 · ${neg.askedYears}년)`
-        : `${next.name}, ${newClub.name} ${neg.offer.isLoan ? '임대' : '이적'} 확정 (연봉 ${neg.askedWage}억 · 바이아웃 ${neg.askedBuyout}억)`,
+        : `${next.name}, ${newClub.name} ${neg.offer.isLoan ? '임대' : '이적'} 확정 (연봉 ${neg.askedWage}억 · 구단 지불액 ${neg.offer.transferFee}억)`,
       tone: 'POSITIVE',
     });
 
@@ -1440,7 +1446,7 @@ export function retirePlayer(state: CareerState): CareerState {
   const totalAssists = next.history.reduce((s, r) => s + r.metrics.assists, 0);
   const totalCleanSheets = next.history.reduce((s, r) => s + r.metrics.cleanSheets, 0);
   const ballonDors = next.awards.filter((a) => a.includes('발롱도르')).length;
-  const clubsPlayed = Array.from(new Set(next.history.map((h) => h.clubName)));
+  const clubsPlayed = Array.from(new Set(next.history.flatMap(h=>h.clubName.split(' → '))));
 
   const diffMult = next.difficulty === 'HARDCORE' ? 1.45 : next.difficulty === 'WORLD_CLASS' ? 1.15 : 1.0;
   const rawScore =
@@ -1458,14 +1464,14 @@ export function retirePlayer(state: CareerState): CareerState {
   const careerScore = Math.round(rawScore * diffMult);
 
   let grade: CareerSummary['grade'] = 'D';
-  if (careerScore >= 4600 || ballonDors >= 2) grade = 'S+';
-  else if (careerScore >= 3600 || ballonDors >= 1) grade = 'S';
-  else if (careerScore >= 2850) grade = 'A+';
-  else if (careerScore >= 2250) grade = 'A';
-  else if (careerScore >= 1700) grade = 'B';
-  else if (careerScore >= 1200) grade = 'C';
+  if (careerScore >= 9700 || ballonDors >= 2) grade = 'S+';
+  else if (careerScore >= 7400 || ballonDors >= 1) grade = 'S';
+  else if (careerScore >= 5700) grade = 'A+';
+  else if (careerScore >= 4250) grade = 'A';
+  else if (careerScore >= 2900) grade = 'B';
+  else if (careerScore >= 1550) grade = 'C';
 
-  const nicknames: string[] = [];
+  const nicknames: string[] = (['TEAM','SCOUT','CRAFT'] as const).map(k=>identity(next,k)).filter(m=>m.earned).map(m=>m.name);
   if (ballonDors >= 1) nicknames.push('시대의 아이콘');
   if (clubsPlayed.length === 1 && next.history.length >= 6) nicknames.push('강철의 원클럽맨');
   if (clubsPlayed.length >= 5) nicknames.push('유럽의 저니맨');
