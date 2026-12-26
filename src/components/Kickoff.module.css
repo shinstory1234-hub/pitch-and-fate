@@ -22,7 +22,7 @@
 .art {animation:scene .25s ease-out}
 @keyframes scene {from{opacity:.72}to{opacity:1}}
 .poster:after,.frame:after {content:'';background:linear-gradient(0deg,rgba(4,12,29,.94),rgba(5,14,32,.56) 24%,transparent 58%)}
-.bio {padding:22px 26px 24px;font-size:15px;line-height:1.45;text-shadow:0 1px 4px #07112459}
+.bio {max-width:calc(100% - 88px);padding:22px 26px 24px;font-size:15px;line-height:1.45;text-shadow:0 1px 4px #07112459}
 .bio span {font-size:14px;font-weight:550}
 .bio strong {display:block;font-size:35px;font-weight:760;letter-spacing:-.05em;line-height:1.22;margin:3px 0 5px}
 .bio p {color:#f5f8ff;font-weight:500}
@@ -71,7 +71,7 @@
   .heading {margin:2px 0 6px}
   .heading h1,.heading h2 {font-size:20px}
   .poster {border-radius:18px}
-  .bio {padding:16px 18px;font-size:14px}
+  .bio {max-width:calc(100% - 61px);padding:16px 18px;font-size:14px}
   .bio span {font-size:13px}
   .bio strong {font-size:28px;margin:2px 0}
   .lineup {margin:16px 3px 18px;gap:12px}

@@ -283,7 +283,7 @@ progress::-webkit-progress-value {background:var(--blue)}
   .telemetry .meter-track {display:none}
   .telemetry .badge {font-size:12px!important}
   .live-game .diag-item {padding:10px 12px}
-  .live-game .live-pitch {max-width:290px;width:84%}
+  .live-game .live-pitch {max-width:400px;width:100%}
   .live-game .choice-card {padding:12px 14px}
   .live-game .choice-card strong {font-size:15px!important;line-height:1.4}
   .live-game .action-hint {display:none}

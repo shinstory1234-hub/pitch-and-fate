@@ -1,4 +1,5 @@
 'use client';
+import { StadiumPreview } from "./PitchView";
 
 import { useRef, useState } from 'react';
 import { ChevronRight, Trophy } from 'lucide-react';
@@ -99,6 +100,7 @@ export function Kickoff({saved,week,onHall,onResume,onStart,onDraft}:Props) {
             <strong>{resume?.name??player.name}</strong>
             <p>{resume?POSITION_LABELS[resume.position]+'　OVR '+resume.ovr:player.line}</p>
           </div>
+          <StadiumPreview group={portrait.group} name={resume?.name??player.name}/>
         </div>
         {resume ? <div className={styles.current}>
           <strong>{resume.seasonYear} 시즌</strong><span>{next}</span>

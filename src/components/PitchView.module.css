@@ -1,0 +1,38 @@
+.preview {
+  position:absolute;bottom:14px;right:16px;display:flex;align-items:center;flex-direction:column;
+  font-size:12px;font-weight:610;letter-spacing:-.02em;color:#fff;
+  text-shadow:0 1px 4px #08102e;
+}
+.preview:active:not(:disabled) {opacity:1}
+.ball {width:clamp(62px,8vw,88px);aspect-ratio:1;position:relative;display:grid;place-items:center;filter:drop-shadow(0 5px 6px #09245560)}
+.ball i {width:100%;margin-top:-8%}
+.surface {position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:pan-y pinch-zoom;cursor:grab}
+.surface:active {cursor:grabbing}
+.surface:focus-visible {outline:3px solid var(--blue);outline-offset:-3px}
+.dialog {
+  width:min(680px,94vw);padding:18px 22px 22px;border:0;border-radius:24px;color:var(--ink-primary);
+  margin:auto;max-height:94dvh;overscroll-behavior:contain;
+}
+.dialog::backdrop {background:rgba(9,21,38,.58)}
+:global(body):has(.dialog[open]) {overflow:hidden}
+.header,.notes {display:flex;align-items:center;justify-content:space-between}
+.header {margin-bottom:10px}
+.header h2 {font-size:20px}
+.header button {display:grid;place-items:center;height:42px;width:42px;margin-right:-8px;border-radius:50%;color:var(--ink-secondary)}
+.notes {margin:13px 0;font-size:13px;color:var(--ink-tertiary)}
+.view {position:relative}
+.field {position:relative;aspect-ratio:1.82;isolation:isolate;overflow:hidden;border-radius:14px;background:#48ad87}
+.layer {position:absolute;inset:0}
+.controls {display:flex;gap:5px;position:absolute;top:8px;right:8px}
+.controls button {display:grid;place-items:center;background:#0a1c37bc;color:#fff;font-size:12px;font-weight:580;min-width:36px;height:34px;border-radius:10px}
+@media(max-width:540px){
+  .preview {bottom:12px;right:10px;font-size:11px}
+  .ball {width:clamp(51px,15vw,70px)}
+  .dialog {padding:10px 13px 16px;border-radius:19px}
+  .dialog .field {aspect-ratio:1.35}
+  .dialog .field>div:first-child:not(.layer) {position:absolute;inset:0;display:grid;align-items:center}
+  .header {margin:0 6px 8px}
+  .header h2 {font-size:18px}
+  .notes {font-size:12px}
+  .controls {top:5px;right:5px}
+}

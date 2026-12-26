@@ -3,7 +3,7 @@
 import React from 'react';
 import { AlertTriangle, FastForward, ShieldAlert } from 'lucide-react';
 import { CareerState } from '@/engine/types';
-import { MiniPitch } from './MiniPitch';
+import { PitchView } from './PitchView';
 
 interface ClutchMatchViewProps {
   state: CareerState;
@@ -141,13 +141,13 @@ export function ClutchMatchView({ state, onChoose, onQuickSim, onFinish }: Clutc
         </div>
       )}
 
-      {/* 2D Mini Pitch */}
+      {/* Match tactics */}
       {!match.completed && (
         <div className="live-pitch">
-          <MiniPitch
+          <PitchView
             dots={currentTurn.pitchDots}
-            playerColor={club.primaryColor}
-            opponentColor={match.opponentColor}
+            team={match.isInternational ? '#d42947' : club.primaryColor}
+            away={match.opponentColor}
           />
         </div>
       )}
