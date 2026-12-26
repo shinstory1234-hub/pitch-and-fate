@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { AlertTriangle, ArrowRight, CheckCircle2, Flame, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, ShieldAlert } from 'lucide-react';
 import { CareerState } from '@/engine/types';
 import { MiniPitch } from './MiniPitch';
 
@@ -19,46 +19,22 @@ export function ClutchMatchView({ state, onChoose, onFinish }: ClutchMatchViewPr
 
   return (
     <div className="sheet-elevated stage-enter live-game" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      {/* Broadcast Competition Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-        <div>
-          <div className="section-kicker" style={{ color: '#f87171', display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Flame size={13} /> 빅매치 · {match.competition}
-          </div>
-          <h2 style={{ fontSize: '1.28rem', fontWeight: 900, marginTop: 2, letterSpacing: '-0.02em' }}>
-            {match.stageLabel}
-          </h2>
-        </div>
-
-        {/* Turn Progress Pills */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          {[0, 1, 2].map((t) => {
-            const done = t < match.outcomes.length;
-            const active = !match.completed && t === match.currentTurnIndex;
-            return (
-              <span
-                key={t}
-                className={`badge ${active ? 'badge-gold' : done ? 'badge-green' : 'badge-muted'}`}
-                style={{ minWidth: 52, justifyContent: 'center' }}
-              >
-                턴 {t + 1}
-              </span>
-            );
-          })}
-        </div>
+      <div className="match-title">
+        <h2>{match.competition}　{match.stageLabel}</h2>
+        <span>{match.completed?'경기 종료':(match.currentTurnIndex+1)+' / '+match.turns.length}</span>
       </div>
 
       {/* TV Broadcast Scoreboard */}
       <div className="scoreboard">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div className="club-crest" style={{ background: club.primaryColor, color: '#ffffff' }}>
+          <div className="club-crest" style={{ background: club.primaryColor, color: '#fff' }}>
             {match.isInternational ? 'KOR' : club.shortName}
           </div>
           <div>
-            <div style={{ fontWeight: 800, fontSize: '1.02rem' }}>
+            <div style={{ fontWeight: 650, fontSize: '1.02rem' }}>
               {match.isInternational ? '대한민국 U23' : club.name}
             </div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--ink-secondary)' }}>우리 팀</div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--ink-secondary)' }}>우리 팀</div>
           </div>
         </div>
 
@@ -67,18 +43,18 @@ export function ClutchMatchView({ state, onChoose, onFinish }: ClutchMatchViewPr
             {match.scoreFor} : {match.scoreAgainst}
           </div>
           <span className="match-clock-pill">
-            {match.completed ? '경기 종료' : `${currentTurn.minute}분 진행 중`}
+            {match.completed ? '경기 종료' : `${currentTurn.minute}분`}
           </span>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 12, textAlign: 'right' }}>
           <div>
-            <div style={{ fontWeight: 800, fontSize: '1.02rem' }}>{match.opponentName}</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--ink-secondary)' }}>
+            <div style={{ fontWeight: 650, fontSize: '1.02rem' }}>{match.opponentName}</div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--ink-secondary)' }}>
               평균 OVR {match.opponentStrength}
             </div>
           </div>
-          <div className="club-crest" style={{ background: match.opponentColor, color: '#ffffff' }}>
+          <div className="club-crest" style={{ background: match.opponentColor, color: '#fff' }}>
             {match.opponentShort}
           </div>
         </div>
@@ -94,7 +70,7 @@ export function ClutchMatchView({ state, onChoose, onFinish }: ClutchMatchViewPr
           justifyContent: 'space-between',
           padding: '10px 14px',
           borderRadius: 10,
-          background: 'rgba(0, 0, 0, 0.24)',
+          background: '#f7f8fa',
           border: '1px solid var(--border-subtle)',
         }}
       >
@@ -106,7 +82,7 @@ export function ClutchMatchView({ state, onChoose, onFinish }: ClutchMatchViewPr
               style={{
                 width: `${match.playerStamina}%`,
                 background:
-                  match.playerStamina < 35 ? '#ef4444' : match.playerStamina < 60 ? '#f59e0b' : '#41d9b2',
+                  match.playerStamina < 35 ? '#d7374d' : match.playerStamina < 60 ? '#b6570a' : '#256fd8',
               }}
             />
           </div>
@@ -147,7 +123,7 @@ export function ClutchMatchView({ state, onChoose, onFinish }: ClutchMatchViewPr
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
             <strong style={{ fontSize: '0.9rem' }}>
-              직전 턴 ({latestOutcome.minute}&apos;) · {latestOutcome.headline}
+              {latestOutcome.minute}분　{latestOutcome.headline}
             </strong>
             <span
               className={`badge num ${latestOutcome.ratingDelta >= 0 ? 'badge-green' : 'badge-red'}`}
@@ -176,7 +152,7 @@ export function ClutchMatchView({ state, onChoose, onFinish }: ClutchMatchViewPr
           <div className="play-text" style={{ marginBottom: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span className="badge badge-gold display-num">{currentTurn.minute}&apos;</span>
-              <h3 style={{ fontWeight: 900, fontSize: '1.08rem' }}>{currentTurn.situationTitle}</h3>
+              <h3 style={{ fontWeight: 730, fontSize: '1.08rem' }}>{currentTurn.situationTitle}</h3>
             </div>
             <p style={{ fontSize: '0.86rem', color: 'var(--ink-secondary)', marginTop: 5, lineHeight: 1.55 }}>
               {currentTurn.description}
@@ -197,7 +173,7 @@ export function ClutchMatchView({ state, onChoose, onFinish }: ClutchMatchViewPr
                   onClick={() => onChoose(ch.id)}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                    <strong style={{ fontSize: '0.98rem', color: '#ffffff' }}>{ch.label}</strong>
+                    <strong style={{ fontSize: '0.98rem', color: '#191f28' }}>{ch.label}</strong>
                     <span className="badge badge-muted">{ch.statLabel}</span>
                   </div>
                   <div className="action-hint" style={{ fontSize: '0.81rem', color: 'var(--ink-secondary)', marginBottom: 10 }}>
@@ -206,8 +182,8 @@ export function ClutchMatchView({ state, onChoose, onFinish }: ClutchMatchViewPr
 
                   {/* Full 100% Probability Bar */}
                   <div className="prob-bar" style={{ marginBottom: 8 }}>
-                    <div style={{ width: `${successProb}%`, background: '#41d9b2' }} />
-                    <div style={{ width: `${secondaryProb}%`, background: '#38bdf8' }} />
+                    <div style={{ width: `${successProb}%`, background: '#256fd8' }} />
+                    <div style={{ width: `${secondaryProb}%`, background: '#9bc7ff' }} />
                     {failProb > 0 && (
                       <div style={{ width: `${failProb}%`, background: 'rgba(148, 163, 184, 0.35)' }} />
                     )}
@@ -215,10 +191,10 @@ export function ClutchMatchView({ state, onChoose, onFinish }: ClutchMatchViewPr
                   </div>
 
                   <div className="odds">
-                    <span style={{ color: '#63eac4' }} className="num">
+                    <span style={{ color: '#256fd8' }} className="num">
                       성공 {successProb}%
                     </span>
-                    <span style={{ color: '#7dd3fc' }} className="num">
+                    <span style={{ color: '#4e5968' }} className="num">
                       유지 {secondaryProb}%
                     </span>
                     {failProb > 0 && (
@@ -226,7 +202,7 @@ export function ClutchMatchView({ state, onChoose, onFinish }: ClutchMatchViewPr
                         무산 {failProb}%
                       </span>
                     )}
-                    {risk && <span style={{ color: '#ffbd80' }}>별도 {risk} {ch.riskProb}%</span>}
+                    {risk && <span style={{ color: '#b6570a' }}>{risk} {ch.riskProb}%</span>}
                   </div>
                 </button>
               );
@@ -237,7 +213,7 @@ export function ClutchMatchView({ state, onChoose, onFinish }: ClutchMatchViewPr
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {/* Full Match Commentary Recap */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div className="section-kicker">턴별 경기 기록</div>
+            <div className="section-kicker">주요 장면</div>
             {match.outcomes.map((o) => (
               <div
                 key={o.turnNumber}
@@ -249,7 +225,7 @@ export function ClutchMatchView({ state, onChoose, onFinish }: ClutchMatchViewPr
                       : ''
                 }`}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: '0.86rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 650, fontSize: '0.86rem' }}>
                   <span>
                     {o.minute}&apos; · {o.headline}
                   </span>
@@ -266,8 +242,8 @@ export function ClutchMatchView({ state, onChoose, onFinish }: ClutchMatchViewPr
             style={{
               padding: '14px 16px',
               borderRadius: 12,
-              background: 'rgba(22, 163, 74, 0.14)',
-              border: '1px solid rgba(34, 197, 94, 0.35)',
+              background: '#f2f7ff',
+              border: '1px solid rgba(49,130,246,.2)',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
@@ -275,12 +251,12 @@ export function ClutchMatchView({ state, onChoose, onFinish }: ClutchMatchViewPr
               flexWrap: 'wrap',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800 }}>
-              {match.scoreFor > match.scoreAgainst ? <CheckCircle2 size={20} color="#63eac4" /> : match.scoreFor < match.scoreAgainst ? '패배' : '무승부'}
-              경기 종료 · 최종 스코어 {match.scoreFor}:{match.scoreAgainst} · 평점 {match.matchRating.toFixed(1)}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 650 }}>
+              {match.scoreFor > match.scoreAgainst ? '승리' : match.scoreFor < match.scoreAgainst ? '패배' : '무승부'}
+              　{match.scoreFor}:{match.scoreAgainst} · 평점 {match.matchRating.toFixed(1)}
             </div>
             <button id="btn-finish-clutch" className="btn btn-primary" onClick={onFinish}>
-              결과 반영하고 계속 <ArrowRight size={16} />
+              계속하기
             </button>
           </div>
         </div>

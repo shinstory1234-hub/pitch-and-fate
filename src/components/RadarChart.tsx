@@ -57,8 +57,8 @@ export function RadarChart({
           <polygon
             key={r}
             points={pts}
-            fill={r === 1 ? 'rgba(0, 0, 0, 0.22)' : 'none'}
-            stroke={r === 1 ? 'rgba(255, 255, 255, 0.16)' : 'rgba(255, 255, 255, 0.08)'}
+            fill={r === 1 ? '#f7f8fa' : 'none'}
+            stroke={r === 1 ? '#e5e8eb' : '#e5e8eb'}
             strokeWidth="1"
           />
         );
@@ -75,7 +75,7 @@ export function RadarChart({
             y1={cy}
             x2={end.x}
             y2={end.y}
-            stroke={isHi ? 'rgba(250, 204, 21, 0.35)' : 'rgba(255, 255, 255, 0.08)'}
+            stroke={isHi ? '#bddaff' : '#e5e8eb'}
             strokeWidth={isHi ? '1.3' : '1'}
           />
         );
@@ -84,8 +84,8 @@ export function RadarChart({
       {/* Stat Polygon */}
       <polygon
         points={polyStr}
-        fill="rgba(34, 197, 94, 0.22)"
-        stroke="#22c55e"
+        fill="rgba(49,130,246,.2)"
+        stroke="#256fd8"
         strokeWidth="2.2"
         strokeLinejoin="round"
         style={{ transition: 'all 0.3s ease' }}
@@ -100,8 +100,8 @@ export function RadarChart({
             cx={p.x}
             cy={p.y}
             r={isHi ? '4.2' : '3.3'}
-            fill={isHi ? '#facc15' : '#4ade80'}
-            stroke="#0b110f"
+            fill={isHi ? '#256fd8' : '#256fd8'}
+            stroke="#ffffff"
             strokeWidth="1.5"
           />
         );
@@ -112,7 +112,7 @@ export function RadarChart({
         const lp = getPoint(i, 1.32);
         const isHi = highlightIndices.includes(i);
         const val = values[i];
-        const valColor = isHi ? '#facc15' : val >= 80 ? '#4ade80' : '#f2f6f4';
+        const valColor = isHi ? '#256fd8' : val >= 80 ? '#256fd8' : '#191f28';
         return (
           <g key={i}>
             <text
@@ -121,7 +121,7 @@ export function RadarChart({
               textAnchor="middle"
               fontSize="11"
               fontWeight="700"
-              fill={isHi ? '#fde047' : '#a2b3ab'}
+              fill={isHi ? '#256fd8' : '#6b7684'}
             >
               {labels[i]}
             </text>

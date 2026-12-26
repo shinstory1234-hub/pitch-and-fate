@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Award, Check, Copy, RotateCcw, Trophy } from 'lucide-react';
+import { Award, Check, ChevronDown, Copy, Trophy } from 'lucide-react';
 import { CareerState } from '@/engine/types';
 import { POSITION_LABELS } from '@/engine/worldData';
 import { RadarChart } from './RadarChart';
@@ -20,7 +20,7 @@ export function RetiredSummaryView({ state, onStartNew }: RetiredSummaryViewProp
     `${state.name} (${state.position} · ${summary.grade}등급 · ${summary.careerScore.toLocaleString()}점)`,
     `칭호: ${summary.nicknames.join(' / ')}`,
     `통산 ${summary.totalApps}경기 · 최고 OVR ${summary.peakOvr} · 발롱도르 ${summary.ballonDors}회 · 우승 ${summary.totalTrophies}회`,
-    `거쳐간 구단: ${summary.clubsPlayed.join(' → ')}`,
+    `소속 구단: ${summary.clubsPlayed.join(' → ')}`,
     `공유 코드: ${summary.shareCode}`,
   ].join('\n');
 
@@ -39,11 +39,11 @@ export function RetiredSummaryView({ state, onStartNew }: RetiredSummaryViewProp
       {/* Legend Hero Banner */}
       <div className="hero-banner retired-hero">
         <div>
-          <div className="section-kicker" style={{ color: '#facc15' }}>
-            은퇴 리포트 · {state.seedLabel} · {{ PRO: '프로', WORLD_CLASS: '월드클래스', HARDCORE: '하드코어' }[state.difficulty] ?? state.difficulty}
+          <div className="section-kicker" style={{ color: '#256fd8' }}>
+            {state.history.length}시즌　{{ PRO: '프로', WORLD_CLASS: '월드클래스', HARDCORE: '하드코어' }[state.difficulty] ?? state.difficulty}
           </div>
-          <h1 style={{ fontSize: 'clamp(1.6rem, 3vw, 2.2rem)', fontWeight: 900, marginTop: 6, color: '#ffffff' }}>
-            {summary.headline}
+          <h1 style={{ fontSize: 'clamp(1.6rem, 3vw, 2.2rem)', fontWeight: 730, marginTop: 6, color: '#191f28' }}>
+            {state.name}의 커리어
           </h1>
           <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
             <span className="badge badge-muted">
@@ -65,7 +65,7 @@ export function RetiredSummaryView({ state, onStartNew }: RetiredSummaryViewProp
         <div className="ovr-shield gold" style={{ padding: '16px 26px', minWidth: 148 }}>
           <span className="ovr-shield-lbl" style={{ marginTop: 0, marginBottom: 4 }}>최종 등급</span>
           <span className="ovr-shield-val" style={{ fontSize: '3.2rem' }}>{summary.grade}</span>
-          <span className="display-num" style={{ fontSize: '1.05rem', fontWeight: 800, color: '#ffffff', marginTop: 4 }}>
+          <span className="display-num" style={{ fontSize: '1.05rem', fontWeight: 650, color: '#191f28', marginTop: 4 }}>
             {summary.careerScore.toLocaleString()}점
           </span>
         </div>
@@ -73,7 +73,8 @@ export function RetiredSummaryView({ state, onStartNew }: RetiredSummaryViewProp
 
       {/* Career Numbers & Final Radar */}
       <details className="sheet more" style={{marginBottom:16}}>
-        <summary>은퇴 점수와 등급 기준</summary>
+        <summary>점수와 등급 기준 <ChevronDown size={18}/></summary>
+        <p>커리어 코드　{summary.shareCode}</p>
         <p>최고 OVR × 14, 출전 × 2.2, 수상 × 260, 우승 × 320, 발롱도르 추가 1,200점, 시나리오 성공 900점</p>
         <p>공격수는 골당 7점과 도움당 5점, 미드필더는 골당 8점과 도움당 9점, 수비수와 골키퍼는 무실점 경기당 16점을 더합니다. 난이도 배율은 프로 1배, 월드클래스 1.15배, 하드코어 1.45배입니다.</p>
         <p>S+ 9,700점 / S 7,400점 / A+ 5,700점 / A 4,250점 / B 2,900점 / C 1,550점 / 그 미만 D. 발롱도르 1회는 최소 S, 2회 이상은 S+입니다.</p>
@@ -81,7 +82,7 @@ export function RetiredSummaryView({ state, onStartNew }: RetiredSummaryViewProp
       <div className="form-grid-2" style={{ marginBottom: 20 }}>
         <div className="sheet-elevated">
           <div className="sheet-header">
-            <span className="sheet-title">통산 커리어 스탯</span>
+            <span className="sheet-title">통산 기록</span>
             <span className="badge badge-green num">은퇴 자산 {state.wealth.toFixed(1)}억</span>
           </div>
           <div className="stat-mini-grid" style={{ marginBottom: 18 }}>
@@ -91,11 +92,11 @@ export function RetiredSummaryView({ state, onStartNew }: RetiredSummaryViewProp
             </div>
             <div className="stat-mini-cell">
               <span className="stat-mini-label">최고 OVR</span>
-              <span className="stat-mini-val" style={{ color: '#63eac4' }}>{summary.peakOvr}</span>
+              <span className="stat-mini-val" style={{ color: '#256fd8' }}>{summary.peakOvr}</span>
             </div>
             <div className="stat-mini-cell">
               <span className="stat-mini-label">총 우승</span>
-              <span className="stat-mini-val" style={{ color: '#facc15' }}>{summary.totalTrophies}</span>
+              <span className="stat-mini-val" style={{ color: '#256fd8' }}>{summary.totalTrophies}</span>
             </div>
             <div className="stat-mini-cell">
               <span className="stat-mini-label">통산 골</span>
@@ -111,13 +112,13 @@ export function RetiredSummaryView({ state, onStartNew }: RetiredSummaryViewProp
             </div>
           </div>
 
-          <div className="section-kicker" style={{ marginBottom: 8 }}>거쳐간 구단</div>
+          <div className="section-kicker" style={{ marginBottom: 8 }}>소속 구단</div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
             {summary.clubsPlayed.map((c, idx) => (
               <React.Fragment key={`${c}-${idx}`}>
                 <span className="badge badge-muted">{c}</span>
                 {idx < summary.clubsPlayed.length - 1 && (
-                  <span style={{ color: 'var(--ink-tertiary)', fontSize: '0.78rem' }}>→</span>
+                  <span style={{ color: 'var(--ink-tertiary)', fontSize: '0.825rem' }}>→</span>
                 )}
               </React.Fragment>
             ))}
@@ -134,7 +135,7 @@ export function RetiredSummaryView({ state, onStartNew }: RetiredSummaryViewProp
       <div className="form-grid-2" style={{ marginBottom: 22 }}>
         <div className="sheet">
           <div className="sheet-title" style={{ marginBottom: 12 }}>
-            <Trophy size={17} color="#facc15" /> 획득 트로피 ({state.trophies.length})
+            <Trophy size={17} color="#256fd8" /> 획득 트로피 ({state.trophies.length})
           </div>
           {state.trophies.length === 0 ? (
             <p style={{ fontSize: '0.84rem', color: 'var(--ink-tertiary)' }}>무관으로 커리어를 마감했습니다.</p>
@@ -151,7 +152,7 @@ export function RetiredSummaryView({ state, onStartNew }: RetiredSummaryViewProp
 
         <div className="sheet">
           <div className="sheet-title" style={{ marginBottom: 12 }}>
-            <Award size={17} color="#63eac4" /> 개인 수상 ({state.awards.length})
+            <Award size={17} color="#256fd8" /> 개인 수상 ({state.awards.length})
           </div>
           {state.awards.length === 0 ? (
             <p style={{ fontSize: '0.84rem', color: 'var(--ink-tertiary)' }}>주요 개인 수상 기록이 없습니다.</p>
@@ -167,13 +168,13 @@ export function RetiredSummaryView({ state, onStartNew }: RetiredSummaryViewProp
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+      <div className="retired-actions">
         <button id="btn-copy-share" className="btn btn-secondary btn-lg" onClick={handleCopy}>
-          {copied ? <Check size={17} color="#63eac4" /> : <Copy size={17} />}
-          {copied ? '커리어 카드 복사 완료!' : `커리어 카드 복사 (${summary.shareCode})`}
+          {copied ? <Check size={17} color="#256fd8" /> : <Copy size={17} />}
+          {copied ? '복사했어요' : '기록 복사'}
         </button>
         <button id="btn-start-another" className="btn btn-primary btn-lg" onClick={onStartNew}>
-          <RotateCcw size={17} /> 새 커리어 도전하기
+          새 커리어 시작
         </button>
       </div>
     </div>

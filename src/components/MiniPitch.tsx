@@ -31,7 +31,7 @@ export function MiniPitch({
         borderRadius: '12px',
         overflow: 'hidden',
         border: '1px solid rgba(255, 255, 255, 0.16)',
-        background: '#0d3b24',
+        background: '#48ad87',
       }}
     >
       <svg
@@ -49,7 +49,7 @@ export function MiniPitch({
             y={0}
             width={42}
             height={230}
-            fill={i % 2 === 0 ? '#155433' : '#11482b'}
+            fill={i % 2 === 0 ? '#60bb96' : '#57b58e'}
           />
         ))}
 
@@ -86,7 +86,7 @@ export function MiniPitch({
         <path d="M 346 92 A 26 26 0 0 0 346 138" fill="none" stroke="rgba(255,255,255,0.62)" strokeWidth="1.3" />
 
         {/* Attack Direction Indicator */}
-        <rect x="150" y="19" width="120" height="16" rx="8" fill="rgba(0,0,0,0.42)" />
+        <rect x="150" y="19" width="120" height="16" rx="8" fill="rgba(22,83,61,0.58)" />
         <text x="210" y="30.5" textAnchor="middle" fontSize="8.8" fontWeight="700" fill="rgba(255,255,255,0.86)">
           공격 방향 ───▶
         </text>
