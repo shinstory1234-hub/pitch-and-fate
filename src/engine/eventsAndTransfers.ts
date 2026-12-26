@@ -202,19 +202,27 @@ export function generateTransferOffers(
   const rating = isWinter ? state.currentHalfRatingSum / Math.max(1,state.currentHalfApps)
     : last?.avgRating ?? 6.5;
   const performance = Math.round((rating-6.65)*3) + (!isWinter && last && last.leagueFinish<=3 ? 1 : 0);
+  const poorSeason = rating < 6.55 && state.contract.yearsLeft > 0 && !(isWinter && state.winterActionUsed);
+  const breakoutSeason = rating >= 7.35 || (!isWinter && Boolean(last && (last.trophies.length > 0 || last.awards.length > 0)));
   const interest = performance + state.staff.agent + (state.marketBoost??0)
     + (state.contract.yearsLeft===0 ? 2 : 0) - Math.max(0,state.contract.yearsLeft-1)
     + (isWinter && state.winterActionUsed ? 4 : 0);
-  const ceiling = state.ovr + Math.min(11, Math.max(2, (state.age<=21?7:5)
-    + (state.reputation-40)*.08 + interest));
+  const ceiling = poorSeason
+    ? state.ovr + 1
+    : state.ovr + Math.min(13, Math.max(3, (state.age<=21?7:5) + (breakoutSeason ? 3 : 0)
+      + (state.reputation-40)*.08 + interest));
   const recentMove = isWinter && state.history.length>0 && !state.seasonsAtClub;
   if(recentMove && !state.winterActionUsed) return [];
-  const eligible = allClubs.filter(c=>c.avgOvr>=state.ovr-12 && c.avgOvr<=ceiling);
+  const eligible = allClubs.filter(c=>c.avgOvr>=state.ovr-12 && c.avgOvr<=ceiling && (!poorSeason || LEAGUES[c.leagueId].tier >= currentLeague.tier));
   const wantsLoan = isWinter && (state.currentHalfStarts<7 || state.trust<35);
-  const count = Math.max(0,Math.min(isWinter?2:4,
-    (isWinter ? (wantsLoan?1:0) : 2) + Math.floor((interest+rng.int(-1,2))/2)));
-  // For a busy market, include a step up and an alternative with more playing time.
-  const ranked = eligible.map(c=>({c,score:rng.float(0,10)+c.avgOvr*.45}))
+  const rawCount = Math.max(0,Math.min(isWinter?2:3,
+    (isWinter ? (wantsLoan?1:0) : (poorSeason ? 1 : 2)) + Math.floor((interest+rng.int(-1,2))/2)));
+  const count = poorSeason ? Math.min(1, rawCount) : rawCount;
+  // For a busy market, prioritize a genuine step-up club plus a contrasting tactic/role alternative.
+  const ranked = eligible.map(c=>({
+    c,
+    score: rng.float(0,8) + c.avgOvr*.45 + (LEAGUES[c.leagueId].tier < currentLeague.tier && breakoutSeason ? 9 : 0)
+  }))
     .sort((a,b)=>b.score-a.score).map(x=>x.c);
   if(count>1){
     const first=ranked[0];

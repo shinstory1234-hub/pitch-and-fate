@@ -1,5 +1,6 @@
 import { identity } from './strategy';
 import { budget, competition, goals, review } from './strategy';
+import { generateMidseasonReactions, generateSeasonReactions } from './reactions';
 import { createClutchMatch, resolveClutchChoice } from './clutchEngine';
 import {
   generateCrisisEvent,
@@ -240,7 +241,7 @@ export function createNewCareer(params: {
   let nationality = params.nationality;
   let age = 18;
   let squadRole: SquadRole = 'STARTER';
-  let wealth = 0.2;
+  let wealth = 0;
   let trust = 58;
   let roleId = params.candidate.roleId;
   const statsArr = statsToArray(params.candidate.stats);
@@ -282,7 +283,7 @@ export function createNewCareer(params: {
   const startClub = clubs[startClubId];
   const startLeague = LEAGUES[startClub.leagueId];
   const initWage = Number(
-    Math.max(0.6, (0.7 + (ovr - 45) * 0.08) * startLeague.wageMultiplier * 0.45).toFixed(1)
+    Math.max(0.4, (0.55 + (ovr - 45) * 0.08) * startLeague.wageMultiplier * 0.45).toFixed(1)
   );
 
   const state: CareerState = {
@@ -662,7 +663,7 @@ export function startSeasonFirstHalf(state: CareerState): CareerState {
   const rng = new SeededRng(next.rngState);
 
   next.half = 1;
-  next.objective = goals(next).find(g=>g.kind===next.ambition) ?? goals(next)[0];
+  next.objective = goals(next).find((g) => g.kind === next.ambition) ?? goals(next)[0];
   next.publicPromise = false;
   next.streak = 0;
   next.leagueSwing = 0;
@@ -673,11 +674,11 @@ export function startSeasonFirstHalf(state: CareerState): CareerState {
   next.growthLog = [];
   next.marketBoost = 0;
   next.seasonOvrStart = next.ovr;
+  next.seasonStatsStart = structuredClone(next.stats);
   next.winterActionUsed = false;
   next.clutchBonusRating = 0;
   next.lastEventMessage = undefined;
 
-  const club = next.clubs[next.contract.clubId];
   const sim = simulateHalfMetrics(next, rng);
 
   next.currentHalfApps = sim.apps;
@@ -690,26 +691,16 @@ export function startSeasonFirstHalf(state: CareerState): CareerState {
     next.trust = Math.max(55, next.trust);
   }
 
-  closeHalf(next,sim,rng);
+  closeHalf(next, sim, rng);
 
-  // Pick a rival from the same league for First-Half Clutch Big Match
-  const sameLeague = Object.values(next.clubs).filter(
-    (c) => c.leagueId === club.leagueId && c.id !== club.id
-  );
-  const rival = sameLeague.length > 0 ? rng.pick(sameLeague) : club;
+  // Generate midseason sports pulse & fan comments right away (no tedious 1st-half routine clutch!)
+  const mid = generateMidseasonReactions(next, sim.avgRating, rng);
+  next.midseasonHeadline = mid.headline;
+  next.midseasonComments = mid.comments;
 
-  const clutch = createClutchMatch(next, rng, {
-    competition: LEAGUES[club.leagueId].name,
-    stageLabel: next.history.some(h=>h.clubId===rival.id)?'친정팀과의 재회':'전반기 승부처',
-    opponentName: rival.name,
-    opponentShort: rival.shortName,
-    opponentColor: rival.primaryColor,
-    opponentStrength: rival.avgOvr,
-  });
-
-  next.activeClutchMatch = sim.apps && !sim.injuryMsg ? clutch : undefined;
+  next.activeClutchMatch = undefined;
   next.activeCrisis = generateCrisisEvent(next, rng);
-  next.phase = next.activeClutchMatch ? 'CLUTCH_MATCH' : 'CRISIS_EVENT';
+  next.phase = 'CRISIS_EVENT';
   next.rngState = rng.state;
   next.diagnostics = computeDiagnostics(next);
   return next;
@@ -733,6 +724,21 @@ export function playClutchTurn(state: CareerState, choiceId: string): CareerStat
   return next;
 }
 
+export function quickSimClutchMatch(state: CareerState): CareerState {
+  let cur = structuredClone(state);
+  while (cur.phase === 'CLUTCH_MATCH' && cur.activeClutchMatch && !cur.activeClutchMatch.completed) {
+    const m = cur.activeClutchMatch;
+    const turn = m.turns[m.currentTurnIndex];
+    // Pick balanced/clutch choice automatically for quick sim
+    const pick =
+      m.scoreFor <= m.scoreAgainst
+        ? (turn.choices.find((c) => c.styleTag === 'CLUTCH') ?? turn.choices[0])
+        : (turn.choices.find((c) => c.styleTag === 'SAFE') ?? turn.choices[0]);
+    cur = playClutchTurn(cur, pick.id);
+  }
+  return cur;
+}
+
 export function finishClutchMatch(state: CareerState): CareerState {
   const next = structuredClone(state);
   const rng = new SeededRng(next.rngState);
@@ -746,19 +752,32 @@ export function finishClutchMatch(state: CareerState): CareerState {
   if (next.positionGroup === 'MF') next.currentHalfMetrics.keyPasses += match.keyActions * 2;
 
   const won = match.scoreFor > match.scoreAgainst;
-  if(match.matchRating>=7.5) next.streak = (next.streak ?? 0)+1;
-  if(!match.isInternational) {
-    const cup = next.half===2 && match.stageLabel.includes('컵 결승');
-    if(cup) next.cupResult=won;
-    else next.leagueSwing=(next.leagueSwing??0)+Math.sign(match.scoreFor-match.scoreAgainst);
+  if (match.matchRating >= 7.5) next.streak = (next.streak ?? 0) + 1;
+  if (!match.isInternational) {
+    const cup = next.half === 2 && match.stageLabel.includes('컵 결승');
+    if (cup) next.cupResult = won;
+    else next.leagueSwing = (next.leagueSwing ?? 0) + Math.sign(match.scoreFor - match.scoreAgainst);
   }
-  const ratingBoost = (match.matchRating - 6.6) * 0.22;
+  const ratingBoost = (match.matchRating - 6.6) * 0.24;
   next.clutchBonusRating += ratingBoost;
-  next.fatigue = clamp(next.fatigue + Math.round((100 - match.playerStamina) * 0.18), 0, 100);
-  next.trust = clamp(next.trust + Math.round((match.matchRating - 6.5) * 6), 5, 100);
-  next.reputation = clamp(next.reputation + (won && match.matchRating >= 7.5 ? 3 : match.matchRating < 6.0 ? -2 : 1), 10, 100);
+  next.fatigue = clamp(next.fatigue + Math.round((100 - match.playerStamina) * 0.16), 0, 100);
+  next.trust = clamp(
+    next.trust + (match.trustDeltaTotal ?? Math.round((match.matchRating - 6.5) * 6)),
+    5,
+    100
+  );
+  next.reputation = clamp(
+    next.reputation +
+      (match.repDeltaTotal ?? 0) +
+      (won && match.matchRating >= 7.5 ? 2 : match.matchRating < 6.0 ? -2 : 0),
+    10,
+    100
+  );
 
-  if (match.matchRating >= 7.8) next.form = clamp(next.form + 1, -2, 2);
+  const hadGambleSuccess = match.outcomes.some(
+    (o) => o.resultType === 'SUCCESS' && (o.reputationDelta ?? 0) >= 5
+  );
+  if (match.matchRating >= 7.7 || hadGambleSuccess) next.form = clamp(next.form + 1, -2, 2);
   else if (match.matchRating <= 5.8 || match.sentOff) next.form = clamp(next.form - 1, -2, 2);
 
   // Asian Games Final military exemption check!
@@ -1171,6 +1190,17 @@ function finalizeSeason(state: CareerState, rng: SeededRng): CareerState {
             ? '부진과 압박에 시달린 힘겨운 시즌'
             : '안정적인 시즌 완주';
 
+  const startArr = statsToArray(next.seasonStatsStart ?? next.stats);
+  const endArr = statsToArray(next.stats);
+  const statsDelta: [number, number, number, number, number, number] = [
+    endArr[0] - startArr[0],
+    endArr[1] - startArr[1],
+    endArr[2] - startArr[2],
+    endArr[3] - startArr[3],
+    endArr[4] - startArr[4],
+    endArr[5] - startArr[5],
+  ];
+
   const record: SeasonRecord = {
     report,
     seasonYear: next.seasonYear,
@@ -1189,7 +1219,19 @@ function finalizeSeason(state: CareerState, rng: SeededRng): CareerState {
     awards: seasonAwards,
     metrics: structuredClone(m),
     highlight,
+    statsDelta,
   };
+  const seasonReaction = generateSeasonReactions(next, record, statsDelta, rng);
+  record.headline = seasonReaction.headline;
+  record.fanComments = seasonReaction.comments;
+  next.news.unshift({
+    id: `season_hl_${next.seasonYear}`,
+    seasonYear: next.seasonYear,
+    phaseLabel: '시즌 결산',
+    source: '스포츠 1면',
+    headline: seasonReaction.headline,
+    tone: avgRating >= 7.2 || seasonTrophies.length > 0 ? 'POSITIVE' : avgRating < 6.4 ? 'CRITICAL' : 'NEUTRAL',
+  });
   next.history.push(record);
   const milestone=identity(next,report.goal.kind);
   if(milestone.count===3 && report.value>=report.goal.target) {

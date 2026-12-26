@@ -24,12 +24,14 @@ import {
   openNegotiationForOffer,
   openRenewalNegotiation,
   playClutchTurn,
+  quickSimClutchMatch,
   resolveCrisisOption,
   retirePlayer,
   startSeasonFirstHalf,
   stayAtCurrentClubSummer,
   updatePreseasonConfig,
 } from '@/engine/simulator';
+import { getCareerLadder, getOfferStepTag } from '@/engine/reactions';
 import {
   getActiveCareerSnapshot,
   getHallOfFameSnapshot,
@@ -494,6 +496,7 @@ export function GameShell() {
         <ClutchMatchView
           state={career}
           onChoose={(choiceId) => commitCareer(playClutchTurn(career, choiceId))}
+          onQuickSim={() => commitCareer(quickSimClutchMatch(career))}
           onFinish={() => commitCareer(finishClutchMatch(career))}
         />
       );
@@ -537,9 +540,15 @@ export function GameShell() {
       };
       return (
         <div className="sheet-elevated stage-enter" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+          {career.midseasonHeadline && (
+            <div className="headline-banner" style={{ marginBottom: 0 }}>
+              <div className="headline-kicker">{career.seasonYear} 전반기 속보</div>
+              <div className="headline-text">{career.midseasonHeadline}</div>
+            </div>
+          )}
           <div style={{ paddingBottom: 14, borderBottom: '1px solid var(--border-subtle)' }}>
             <div className="section-kicker" style={{ color: '#b6570a', display: 'flex', alignItems: 'center', gap: 6 }}>
-              {career.seasonYear} {career.half === 1 ? '전반기' : '후반기'}
+              {career.seasonYear} 전반기 전환점
             </div>
             <h2 style={{ fontSize: '1.38rem', fontWeight: 730, marginTop: 6, letterSpacing: '-0.02em' }}>
               {heading}
@@ -620,7 +629,7 @@ export function GameShell() {
               </div>
             )}
 
-            <div className="stat-mini-grid" style={{ marginBottom: 18 }}>
+            <div className="stat-mini-grid" style={{ marginBottom: 14 }}>
               <div className="stat-mini-cell">
                 <span className="stat-mini-label">전반기 출전 (선발)</span>
                 <span className="stat-mini-val">
@@ -651,6 +660,21 @@ export function GameShell() {
                 </span>
               </div>
             </div>
+
+            {career.midseasonComments && career.midseasonComments.length > 0 && (
+              <div className="fan-feed" style={{ marginTop: 0, marginBottom: 16, paddingTop: 12 }}>
+                <div className="fan-feed-title">전반기 팬 커뮤니티 반응</div>
+                {career.midseasonComments.map((c, idx) => (
+                  <div key={idx} className={`fan-comment ${c.tone.toLowerCase()}`}>
+                    <div className="fan-meta">
+                      <strong>{c.author}</strong>
+                      <span className="num">추천 {c.likes}</span>
+                    </div>
+                    <div className="fan-text">{c.text}</div>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {/* Winter Tactical Actions */}
             <div style={{ paddingTop: 14, borderTop: '1px solid var(--border-subtle)' }}>
@@ -731,6 +755,7 @@ export function GameShell() {
                 {career.pendingOffers.map((offer) => {
                   const oc = career.clubs[offer.clubId];
                   const ol = LEAGUES[oc.leagueId];
+                  const stepTag = getOfferStepTag(career, offer);
                   return (
                     <div key={offer.id} className="offer-row">
                       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -740,7 +765,7 @@ export function GameShell() {
                         <div>
                           <div style={{ fontWeight: 650, fontSize: '0.96rem', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                             <span>{oc.name}</span>
-                            <span className="badge badge-blue">{offer.isLoan ? '임대' : '완전 이적'}</span>
+                            <span className={`step-tag ${stepTag.tone}`}>{stepTag.text}</span>
                             <span style={{ fontSize: '0.76rem', color: 'var(--ink-secondary)', fontWeight: 600 }}>
                               {ol.name} · 팀 OVR {oc.avgOvr}
                             </span>
@@ -784,6 +809,13 @@ export function GameShell() {
           {/* Season Settlement Card */}
           {latestSeason && (
             <div className="sheet-elevated">
+              {latestSeason.headline && (
+                <div className="headline-banner">
+                  <div className="headline-kicker">{latestSeason.seasonYear} 스포츠 1면</div>
+                  <div className="headline-text">{latestSeason.headline}</div>
+                </div>
+              )}
+
               <div className="sheet-header">
                 <div>
                   <div className="section-kicker" style={{ color: '#256fd8' }}>
@@ -798,9 +830,17 @@ export function GameShell() {
                 </span>
               </div>
 
-              <p style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)', marginBottom: 14 }}>
-                {latestSeason.highlight}
-              </p>
+              {latestSeason.statsDelta && latestSeason.statsDelta.some((d) => d !== 0) && (
+                <div className="stat-delta-strip">
+                  {latestSeason.statsDelta.map((d, idx) =>
+                    d !== 0 ? (
+                      <span key={idx} className={`stat-delta-chip ${d < 0 ? 'down' : ''}`}>
+                        {statLabels[idx]} {d > 0 ? `+${d}` : d}
+                      </span>
+                    ) : null
+                  )}
+                </div>
+              )}
 
               <div className="stat-mini-grid">
                 <div className="stat-mini-cell">
@@ -853,9 +893,8 @@ export function GameShell() {
                 )}
               </div>
 
-              <Review record={latestSeason}/>
               {(latestSeason.trophies.length > 0 || latestSeason.awards.length > 0) && (
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border-subtle)' }}>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
                   {latestSeason.trophies.map((t, i) => (
                     <span key={`t-${i}`} className="badge badge-gold">
                       <Trophy size={12} /> {t}
@@ -865,6 +904,23 @@ export function GameShell() {
                     <span key={`a-${i}`} className="badge badge-green">
                       <Star size={12} /> {a}
                     </span>
+                  ))}
+                </div>
+              )}
+
+              <Review record={latestSeason}/>
+
+              {latestSeason.fanComments && latestSeason.fanComments.length > 0 && (
+                <div className="fan-feed">
+                  <div className="fan-feed-title">실시간 팬 커뮤니티 반응</div>
+                  {latestSeason.fanComments.map((c, idx) => (
+                    <div key={idx} className={`fan-comment ${c.tone.toLowerCase()}`}>
+                      <div className="fan-meta">
+                        <strong>{c.author}</strong>
+                        <span className="num">추천 {c.likes.toLocaleString()}</span>
+                      </div>
+                      <div className="fan-text">{c.text}</div>
+                    </div>
                   ))}
                 </div>
               )}
@@ -923,6 +979,7 @@ export function GameShell() {
                 {career.pendingOffers.map((offer, idx) => {
                   const oc = career.clubs[offer.clubId];
                   const ol = LEAGUES[oc.leagueId];
+                  const stepTag = getOfferStepTag(career, offer);
                   return (
                     <div key={offer.id} className="offer-row">
                       <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
@@ -932,6 +989,7 @@ export function GameShell() {
                         <div>
                           <div style={{ fontWeight: 650, fontSize: '0.96rem', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                             <span>{oc.name}</span>
+                            <span className={`step-tag ${stepTag.tone}`}>{stepTag.text}</span>
                             <span style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--ink-secondary)' }}>
                               {ol.name} · 팀 평균 OVR {oc.avgOvr}
                             </span>
@@ -972,9 +1030,41 @@ export function GameShell() {
 
     /* ==================== PRESEASON STAGE ==================== */
     const warnCount = career.diagnostics.filter((d) => d.severity === 'DANGER' || d.severity === 'WARN').length;
+    const ladder = getCareerLadder(career);
 
     return (
       <div className="stage-enter preseason" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {/* Career Ladder Strip + 1-Tap Quick Start */}
+        <div className="career-ladder">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+            <div>
+              <span className="section-kicker">커리어 계단</span>{' '}
+              <strong style={{ fontSize: '0.86rem', color: 'var(--pitch-bright)', marginLeft: 4 }}>
+                {ladder.currentLabel}
+              </strong>
+            </div>
+            <button
+              id="btn-quick-start-season"
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => commitCareer(startSeasonFirstHalf(career))}
+            >
+              {career.seasonYear} 바로 시작
+            </button>
+          </div>
+          <div className="ladder-steps">
+            {ladder.labels.map((lbl, idx) => (
+              <span
+                key={lbl}
+                className={`ladder-step ${idx === ladder.step ? 'current' : idx < ladder.step ? 'done' : ''}`}
+              >
+                {lbl}
+              </span>
+            ))}
+          </div>
+          <p className="ladder-hint">{ladder.nextHint}</p>
+        </div>
+
         <Plan s={career} choose={commitCareer}/>
         <div className="sheet briefing">
           <button

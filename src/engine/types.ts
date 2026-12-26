@@ -162,11 +162,21 @@ export interface MatchPitchDot {
   label?: string;
 }
 
+export interface FanComment {
+  author: string;
+  text: string;
+  likes: number;
+  tone: 'HYPE' | 'FUNNY' | 'CRITICAL';
+}
+
 export interface ClutchChoice {
   id: string;
   label: string;
   subLabel: string;
   statLabel: string;
+  styleTag?: 'SAFE' | 'CLUTCH' | 'GAMBLE';
+  rewardSummary?: string;
+  failSummary?: string;
   successProb: number; // 0..100
   secondaryProb: number; // 0..100
   riskLabel: string;
@@ -195,6 +205,8 @@ export interface ClutchTurnOutcome {
   scoreDeltaAgainst: number;
   ratingDelta: number;
   fatigueDelta: number;
+  trustDelta?: number;
+  reputationDelta?: number;
   injuryTriggered?: InjuryState;
 }
 
@@ -202,6 +214,7 @@ export interface ClutchMatch {
   id: string;
   competition: string;
   stageLabel: string;
+  stakesText?: string;
   opponentName: string;
   opponentShort: string;
   opponentColor: string;
@@ -217,6 +230,8 @@ export interface ClutchMatch {
   goals: number;
   assists: number;
   keyActions: number; // tackles/saves/key passes
+  trustDeltaTotal?: number;
+  repDeltaTotal?: number;
   currentTurnIndex: number;
   turns: ClutchTurn[];
   outcomes: ClutchTurnOutcome[];
@@ -324,6 +339,9 @@ export interface SeasonRecord {
   awards: string[];
   metrics: PositionMetrics;
   highlight: string;
+  headline?: string;
+  statsDelta?: [number, number, number, number, number, number];
+  fanComments?: FanComment[];
 }
 
 export interface CoachDiagnostic {
@@ -393,6 +411,9 @@ export interface CareerState {
   marketBoost?: number;
   leagueSwing?: number;
   cupResult?: boolean;
+  seasonStatsStart?: Stats;
+  midseasonHeadline?: string;
+  midseasonComments?: FanComment[];
   id: string;
   seed: number;
   seedLabel: string;

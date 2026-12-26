@@ -1,40 +1,68 @@
 'use client';
 
 import React from 'react';
-import { AlertTriangle, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, FastForward, ShieldAlert } from 'lucide-react';
 import { CareerState } from '@/engine/types';
 import { MiniPitch } from './MiniPitch';
 
 interface ClutchMatchViewProps {
   state: CareerState;
   onChoose: (choiceId: string) => void;
+  onQuickSim?: () => void;
   onFinish: () => void;
 }
 
-export function ClutchMatchView({ state, onChoose, onFinish }: ClutchMatchViewProps) {
+const STYLE_META = {
+  SAFE: { label: '안정 · 팀플레이', cls: 'style-safe' },
+  CLUTCH: { label: '승부수 · 에이스', cls: 'style-clutch' },
+  GAMBLE: { label: '도박 · 쇼맨십', cls: 'style-gamble' },
+} as const;
+
+export function ClutchMatchView({ state, onChoose, onQuickSim, onFinish }: ClutchMatchViewProps) {
   const match = state.activeClutchMatch!;
   const club = state.clubs[state.contract.clubId];
   const currentTurn = match.turns[match.currentTurnIndex];
   const latestOutcome = match.outcomes[match.outcomes.length - 1];
 
   return (
-    <div className="sheet-elevated stage-enter live-game" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+    <div className="sheet-elevated stage-enter live-game" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div className="match-title">
-        <h2>{match.competition}　{match.stageLabel}</h2>
-        <span>{match.completed?'경기 종료':(match.currentTurnIndex+1)+' / '+match.turns.length}</span>
+        <div>
+          <h2>
+            {match.competition} · {match.stageLabel}
+          </h2>
+          {match.stakesText && (
+            <p style={{ fontSize: '0.84rem', color: 'var(--pitch-bright)', fontWeight: 600, marginTop: 4 }}>
+              {match.stakesText}
+            </p>
+          )}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span>{match.completed ? '경기 종료' : `${match.currentTurnIndex + 1} / ${match.turns.length} 장면`}</span>
+          {!match.completed && onQuickSim && (
+            <button
+              id="btn-quick-sim-clutch"
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={onQuickSim}
+            >
+              <FastForward size={14} /> 바로 결과
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* TV Broadcast Scoreboard */}
+      {/* Broadcast Scoreboard */}
       <div className="scoreboard">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <div className="club-crest" style={{ background: club.primaryColor, color: '#fff' }}>
             {match.isInternational ? 'KOR' : club.shortName}
           </div>
           <div>
-            <div style={{ fontWeight: 650, fontSize: '1.02rem' }}>
+            <div style={{ fontWeight: 680, fontSize: '1rem' }}>
               {match.isInternational ? '대한민국 U23' : club.name}
             </div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--ink-secondary)' }}>우리 팀</div>
+            <div style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)' }}>우리 팀</div>
           </div>
         </div>
 
@@ -49,8 +77,8 @@ export function ClutchMatchView({ state, onChoose, onFinish }: ClutchMatchViewPr
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 12, textAlign: 'right' }}>
           <div>
-            <div style={{ fontWeight: 650, fontSize: '1.02rem' }}>{match.opponentName}</div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--ink-secondary)' }}>
+            <div style={{ fontWeight: 680, fontSize: '1rem' }}>{match.opponentName}</div>
+            <div style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)' }}>
               평균 OVR {match.opponentStrength}
             </div>
           </div>
@@ -60,8 +88,9 @@ export function ClutchMatchView({ state, onChoose, onFinish }: ClutchMatchViewPr
         </div>
       </div>
 
-      {/* Live Match Telemetry Strip */}
-      <div className="telemetry"
+      {/* Live Telemetry */}
+      <div
+        className="telemetry"
         style={{
           display: 'flex',
           gap: 10,
@@ -69,14 +98,14 @@ export function ClutchMatchView({ state, onChoose, onFinish }: ClutchMatchViewPr
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '10px 14px',
-          borderRadius: 10,
+          borderRadius: 12,
           background: '#f7f8fa',
           border: '1px solid var(--border-subtle)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 160 }}>
-          <span style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--ink-secondary)' }}>체력</span>
-          <div className="meter-track" style={{ width: 92 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 150 }}>
+          <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--ink-secondary)' }}>체력</span>
+          <div className="meter-track" style={{ width: 88 }}>
             <div
               className="meter-fill"
               style={{
@@ -94,7 +123,11 @@ export function ClutchMatchView({ state, onChoose, onFinish }: ClutchMatchViewPr
             평점 {match.matchRating.toFixed(1)}
           </span>
           <span className="badge badge-muted num">
-            {state.positionGroup==='GK' ? `선방 기여 ${match.keyActions}회 / 실점 ${match.scoreAgainst}` : state.positionGroup==='DF' ? `수비 기여 ${match.keyActions}회 / 득점 ${match.goals}` : `골 ${match.goals} / 도움 ${match.assists}`}
+            {state.positionGroup === 'GK'
+              ? `선방 ${match.keyActions} / 실점 ${match.scoreAgainst}`
+              : state.positionGroup === 'DF'
+                ? `수비 ${match.keyActions} / 득점 ${match.goals}`
+                : `골 ${match.goals} / 도움 ${match.assists}`}
           </span>
           {match.hasYellowCard && (
             <span className="badge badge-amber">
@@ -121,17 +154,27 @@ export function ClutchMatchView({ state, onChoose, onFinish }: ClutchMatchViewPr
                 : ''
           }`}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <strong style={{ fontSize: '0.9rem' }}>
-              {latestOutcome.minute}분　{latestOutcome.headline}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <strong style={{ fontSize: '0.92rem' }}>
+              {latestOutcome.minute}분 · {latestOutcome.headline}
             </strong>
-            <span
-              className={`badge num ${latestOutcome.ratingDelta >= 0 ? 'badge-green' : 'badge-red'}`}
-            >
-              평점 {latestOutcome.ratingDelta >= 0 ? `+${latestOutcome.ratingDelta.toFixed(1)}` : latestOutcome.ratingDelta.toFixed(1)}
-            </span>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <span className={`badge num ${latestOutcome.ratingDelta >= 0 ? 'badge-green' : 'badge-red'}`}>
+                평점 {latestOutcome.ratingDelta >= 0 ? `+${latestOutcome.ratingDelta.toFixed(1)}` : latestOutcome.ratingDelta.toFixed(1)}
+              </span>
+              {Boolean(latestOutcome.trustDelta) && (
+                <span className={`badge num ${(latestOutcome.trustDelta ?? 0) > 0 ? 'badge-blue' : 'badge-red'}`}>
+                  신뢰 {(latestOutcome.trustDelta ?? 0) > 0 ? `+${latestOutcome.trustDelta}` : latestOutcome.trustDelta}
+                </span>
+              )}
+              {Boolean(latestOutcome.reputationDelta) && (
+                <span className={`badge num ${(latestOutcome.reputationDelta ?? 0) > 0 ? 'badge-gold' : 'badge-amber'}`}>
+                  명성 {(latestOutcome.reputationDelta ?? 0) > 0 ? `+${latestOutcome.reputationDelta}` : latestOutcome.reputationDelta}
+                </span>
+              )}
+            </div>
           </div>
-          <p style={{ fontSize: '0.8rem', color: 'var(--ink-secondary)', marginTop: 3 }}>
+          <p style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)', marginTop: 4 }}>
             {latestOutcome.detail}
           </p>
         </div>
@@ -139,11 +182,13 @@ export function ClutchMatchView({ state, onChoose, onFinish }: ClutchMatchViewPr
 
       {/* 2D Mini Pitch */}
       {!match.completed && (
-        <div className="live-pitch"><MiniPitch
-          dots={currentTurn.pitchDots}
-          playerColor={club.primaryColor}
-          opponentColor={match.opponentColor}
-        /></div>
+        <div className="live-pitch">
+          <MiniPitch
+            dots={currentTurn.pitchDots}
+            playerColor={club.primaryColor}
+            opponentColor={match.opponentColor}
+          />
+        </div>
       )}
 
       {/* Active Turn Choices OR Full-Time Summary */}
@@ -161,48 +206,28 @@ export function ClutchMatchView({ state, onChoose, onFinish }: ClutchMatchViewPr
 
           <div className="choice-grid">
             {currentTurn.choices.map((ch, idx) => {
-              const successProb=ch.successProb;
-              const secondaryProb=Math.min(100-successProb,ch.secondaryProb);
-              const failProb=100-successProb-secondaryProb;
-              const risk={NONE:'',INJURY:'부상',CARD:'경고',COUNTER:'역습 실점'}[ch.riskType];
+              const meta = STYLE_META[ch.styleTag ?? 'CLUTCH'];
               return (
                 <button
                   key={ch.id}
                   id={`clutch-choice-${idx}`}
-                  className="choice-card"
+                  className={`choice-card clutch-philosophy ${meta.cls}`}
                   onClick={() => onChoose(ch.id)}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                    <strong style={{ fontSize: '0.98rem', color: '#191f28' }}>{ch.label}</strong>
-                    <span className="badge badge-muted">{ch.statLabel}</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                    <span className={`style-pill ${meta.cls}`}>{meta.label}</span>
+                    <span className="badge badge-blue num" style={{ fontWeight: 720 }}>
+                      성공 {ch.successProb}% · {ch.statLabel}
+                    </span>
                   </div>
-                  <div className="action-hint" style={{ fontSize: '0.81rem', color: 'var(--ink-secondary)', marginBottom: 10 }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.98rem', color: '#191f28' }}>{ch.label}</div>
+                  <div style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)', marginTop: 3 }}>
                     {ch.subLabel}
                   </div>
 
-                  {/* Full 100% Probability Bar */}
-                  <div className="prob-bar" style={{ marginBottom: 8 }}>
-                    <div style={{ width: `${successProb}%`, background: '#256fd8' }} />
-                    <div style={{ width: `${secondaryProb}%`, background: '#9bc7ff' }} />
-                    {failProb > 0 && (
-                      <div style={{ width: `${failProb}%`, background: 'rgba(148, 163, 184, 0.35)' }} />
-                    )}
-
-                  </div>
-
-                  <div className="odds">
-                    <span style={{ color: '#256fd8' }} className="num">
-                      성공 {successProb}%
-                    </span>
-                    <span style={{ color: '#4e5968' }} className="num">
-                      유지 {secondaryProb}%
-                    </span>
-                    {failProb > 0 && (
-                      <span style={{ color: 'var(--ink-tertiary)' }} className="num">
-                        무산 {failProb}%
-                      </span>
-                    )}
-                    {risk && <span style={{ color: '#b6570a' }}>{risk} {ch.riskProb}%</span>}
+                  <div className="consequence-row">
+                    <span className="conseq-win">성공: {ch.rewardSummary ?? '평점·기여 상승'}</span>
+                    <span className="conseq-lose">실패: {ch.failSummary ?? ch.riskLabel}</span>
                   </div>
                 </button>
               );
@@ -211,7 +236,6 @@ export function ClutchMatchView({ state, onChoose, onFinish }: ClutchMatchViewPr
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {/* Full Match Commentary Recap */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div className="section-kicker">주요 장면</div>
             {match.outcomes.map((o) => (
@@ -225,7 +249,7 @@ export function ClutchMatchView({ state, onChoose, onFinish }: ClutchMatchViewPr
                       : ''
                 }`}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 650, fontSize: '0.86rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 650, fontSize: '0.86rem', gap: 8 }}>
                   <span>
                     {o.minute}&apos; · {o.headline}
                   </span>
@@ -240,10 +264,10 @@ export function ClutchMatchView({ state, onChoose, onFinish }: ClutchMatchViewPr
 
           <div
             style={{
-              padding: '14px 16px',
-              borderRadius: 12,
+              padding: '16px 18px',
+              borderRadius: 14,
               background: '#f2f7ff',
-              border: '1px solid rgba(49,130,246,.2)',
+              border: '1px solid rgba(49,130,246,.22)',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
@@ -251,12 +275,17 @@ export function ClutchMatchView({ state, onChoose, onFinish }: ClutchMatchViewPr
               flexWrap: 'wrap',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 650 }}>
-              {match.scoreFor > match.scoreAgainst ? '승리' : match.scoreFor < match.scoreAgainst ? '패배' : '무승부'}
-              　{match.scoreFor}:{match.scoreAgainst} · 평점 {match.matchRating.toFixed(1)}
+            <div>
+              <div style={{ fontWeight: 730, fontSize: '1.02rem' }}>
+                {match.scoreFor > match.scoreAgainst ? '승리!' : match.scoreFor < match.scoreAgainst ? '패배' : '무승부'}{' '}
+                {match.scoreFor}:{match.scoreAgainst} · 평점 {match.matchRating.toFixed(1)}
+              </div>
+              <div style={{ fontSize: '0.8rem', color: 'var(--ink-secondary)', marginTop: 2 }}>
+                감독 신뢰 {(match.trustDeltaTotal ?? 0) >= 0 ? `+${match.trustDeltaTotal ?? 0}` : match.trustDeltaTotal} · 명성 {(match.repDeltaTotal ?? 0) >= 0 ? `+${match.repDeltaTotal ?? 0}` : match.repDeltaTotal}
+              </div>
             </div>
             <button id="btn-finish-clutch" className="btn btn-primary" onClick={onFinish}>
-              계속하기
+              시즌 결산 보기
             </button>
           </div>
         </div>
