@@ -324,40 +324,66 @@ progress::-webkit-progress-value {background:var(--blue)}
   .retired-actions .btn {font-size:15px}
 }
 
-/* 빅매치 성향 선택지 */
-.style-pill {display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700}
+/* 상단 얇은 시즌 진행 바 */
+.season-progress-bar {height:3px;width:100%;background:#e8ecf1;overflow:hidden}
+.season-progress-fill {height:100%;background:var(--blue);transition:width .25s ease}
+.phase-pill {display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;background:#eaf4ff;color:#1b64da;font-size:12px;font-weight:700}
+
+/* 선수 포트레이트 썸네일 */
+.player-avatar {width:46px;height:46px;border-radius:14px;background-size:cover;background-position:center 18%;flex-shrink:0;border:1px solid rgba(0,0,0,.06)}
+.player-avatar-sm {width:34px;height:34px;border-radius:10px;background-size:cover;background-position:center 18%;flex-shrink:0}
+
+/* 모바일 컴팩트 선수 요약 바 */
+.mobile-player-bar {display:none}
+@media(max-width:960px) {
+  .mobile-player-bar {display:flex;align-items:center;justify-content:space-between;gap:10px;background:white;padding:10px 22px;border-bottom:1px solid var(--border-subtle)}
+}
+
+/* 큰 숫자 히어로 카드 (0.5초 스캔) */
+.hero-ovr-row {display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:6px 0 14px}
+.hero-ovr-big {font-size:34px;font-weight:800;letter-spacing:-.04em;line-height:1.1;color:var(--ink-primary)}
+.hero-ovr-delta {display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:#eaf4ff;color:#1b64da;font-size:15px;font-weight:750;margin-left:8px;vertical-align:middle}
+.hero-ovr-delta.down {background:#fff2f3;color:#d7374d}
+.hero-kpi-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.hero-kpi {background:#f7f8fa;border-radius:16px;padding:14px 12px;text-align:center}
+.hero-kpi-lbl {display:block;font-size:12px;color:var(--ink-tertiary);font-weight:600;margin-bottom:4px}
+.hero-kpi-val {display:block;font-size:22px;font-weight:780;line-height:1.15;color:var(--ink-primary);letter-spacing:-.03em}
+.hero-kpi-val.accent {color:var(--pitch-bright)}
+
+/* 빅매치 성향 선택지 (초간결) */
+.style-pill {display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:720}
 .style-pill.style-safe {background:#e8f5e9;color:#1b7a3d}
 .style-pill.style-clutch {background:#e8f3ff;color:#1b64da}
 .style-pill.style-gamble {background:#fff1f2;color:#d7374d}
-.consequence-row {display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:9px;padding-top:9px;border-top:1px solid rgba(0,0,0,.06);font-size:13px;font-weight:560}
-.conseq-win {color:#1b64da}
-.conseq-lose {color:#b6570a}
+.clutch-pct {font-size:19px;font-weight:780;color:var(--ink-primary);letter-spacing:-.03em}
+.clutch-tags {display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.clutch-tag {display:inline-flex;align-items:center;padding:3px 8px;border-radius:8px;font-size:12px;font-weight:640}
+.clutch-tag.win {background:#edf5ff;color:#1b64da}
+.clutch-tag.lose {background:#fff5eb;color:#b6570a}
 
-/* 커리어 계단 */
-.career-ladder {background:white;border-radius:20px;padding:16px 22px;margin-bottom:14px}
-.ladder-steps {display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:10px}
-.ladder-step {flex:1;text-align:center;font-size:12px;font-weight:600;color:#8b95a1;padding:7px 4px;border-radius:10px;background:#f7f8fa;white-space:nowrap}
-.ladder-step.done {background:#edf5ff;color:#4e5968}
-.ladder-step.current {background:var(--blue);color:white;font-weight:720}
-.ladder-hint {font-size:13px;color:var(--ink-secondary);margin-top:9px}
+/* 1줄 커리어 단계 바 */
+.ladder-inline {display:flex;align-items:center;gap:5px;margin-top:10px}
+.ladder-pip {flex:1;text-align:center;font-size:11px;font-weight:620;color:#8b95a1;padding:5px 2px;border-radius:8px;background:#f2f4f6;white-space:nowrap}
+.ladder-pip.done {background:#e8f3ff;color:#4e5968}
+.ladder-pip.current {background:var(--blue);color:white;font-weight:720}
 
-/* 시즌 결산 1면 기사 & 세부 스탯 상승 칩 */
-.headline-banner {background:#f2f7ff;border-radius:16px;padding:15px 18px;margin-bottom:16px}
-.headline-kicker {font-size:12px;font-weight:720;color:var(--pitch-bright);margin-bottom:4px}
+/* 1면 기사 & 세부 스탯 상승 칩 */
+.headline-banner {background:#f2f7ff;border-radius:16px;padding:14px 16px;margin-bottom:14px}
+.headline-kicker {font-size:12px;font-weight:720;color:var(--pitch-bright);margin-bottom:3px}
 .headline-text {font-size:17px;font-weight:740;line-height:1.4;color:var(--ink-primary)}
-.stat-delta-strip {display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}
-.stat-delta-chip {display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:10px;background:#eaf4ff;color:#1b64da;font-size:13px;font-weight:680}
+.stat-delta-strip {display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.stat-delta-chip {display:inline-flex;align-items:center;padding:4px 9px;border-radius:9px;background:#eaf4ff;color:#1b64da;font-size:13px;font-weight:680}
 .stat-delta-chip.down {background:#fff2f3;color:#d7374d}
 
 /* 실시간 팬 커뮤니티 반응 */
-.fan-feed {margin-top:16px;padding-top:16px;border-top:1px solid var(--border-subtle);display:grid;gap:9px}
-.fan-feed-title {font-size:13px;font-weight:700;color:var(--ink-tertiary)}
-.fan-comment {background:#f7f8fa;border-radius:14px;padding:12px 15px}
+.fan-feed {margin-top:14px;padding-top:14px;border-top:1px solid var(--border-subtle);display:grid;gap:8px}
+.fan-feed-title {font-size:12px;font-weight:700;color:var(--ink-tertiary)}
+.fan-comment {background:#f7f8fa;border-radius:13px;padding:11px 14px}
 .fan-comment.hype {background:#f2f7ff}
 .fan-comment.critical {background:#fff5f5}
-.fan-meta {display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--ink-tertiary);margin-bottom:4px}
+.fan-meta {display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--ink-tertiary);margin-bottom:3px}
 .fan-meta strong {color:var(--ink-secondary);font-weight:680}
-.fan-text {font-size:14px;color:var(--ink-primary);line-height:1.5;font-weight:500}
+.fan-text {font-size:14px;color:var(--ink-primary);line-height:1.45;font-weight:520}
 
 /* 이적 단계 배지 */
 .step-tag {display:inline-flex;align-items:center;padding:2px 8px;border-radius:8px;font-size:12px;font-weight:700}
@@ -366,8 +392,17 @@ progress::-webkit-progress-value {background:var(--blue)}
 .step-tag.ROLE {background:#e8f5e9;color:#1b7a3d}
 .step-tag.SAME {background:#f2f4f6;color:#6b7684}
 
+/* 겨울 보조 액션 3분할 컴팩트 바 */
+.winter-actions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.winter-act-btn {padding:11px 8px;border-radius:13px;background:#f7f8fa;text-align:center;font-size:13px;font-weight:660;color:var(--ink-primary);display:flex;flex-direction:column;gap:2px;align-items:center}
+.winter-act-btn span {font-size:11px;font-weight:600;color:var(--ink-tertiary)}
+.winter-act-btn:disabled {opacity:.45}
+
 @media(max-width:680px) {
-  .career-ladder {border-radius:0;padding:14px var(--gutter);margin-bottom:10px}
-  .ladder-step {font-size:11px;padding:6px 2px}
+  .hero-ovr-big {font-size:28px}
+  .hero-kpi-val {font-size:19px}
+  .hero-kpi {padding:11px 8px}
+  .clutch-pct {font-size:17px}
 }
+
 

@@ -1,77 +1,140 @@
 import { ChevronDown } from 'lucide-react';
 import type { CareerState, SeasonRecord, TransferOffer } from '@/engine/types';
-import { competition, goals, identity, progress, promises } from '@/engine/strategy';
+import { competition, goals, identity, progress } from '@/engine/strategy';
 import { getEffectiveCompatibility } from '@/engine/eventsAndTransfers';
-import { TACTIC_INFO } from '@/engine/worldData';
 
-export function Plan({s, choose}:{s:CareerState; choose:(s:CareerState)=>void}) {
-  const club=s.clubs[s.contract.clubId];
-  const fit=getEffectiveCompatibility(s.roleId,club.tactic,s.traits);
-  const duel=competition(s,club.id,s.contract.squadRole,fit,s.trust);
-  const list=goals(s);
-  const active=list.find(g=>g.kind===s.ambition)??list[0];
-  const milestone=identity(s,active.kind);
-  const prior=s.history.at(-1)?.report;
-  return <section className="sheet plan">
-    <div className="eyeline">{s.name}　{s.position}　{club.name}</div>
-    <h2>이번 시즌 목표</h2>
-    <div className="plan-tabs">
-      {list.map(g=><button key={g.kind} aria-pressed={active.kind===g.kind} onClick={()=>choose({...s,ambition:g.kind})}>
-        {g.kind==='CRAFT'?'빅매치 활약':g.title}
-      </button>)}
+export function Plan({ s, choose }: { s: CareerState; choose: (s: CareerState) => void }) {
+  const club = s.clubs[s.contract.clubId];
+  const fit = getEffectiveCompatibility(s.roleId, club.tactic, s.traits);
+  const duel = competition(s, club.id, s.contract.squadRole, fit, s.trust);
+  const list = goals(s);
+  const active = list.find((g) => g.kind === s.ambition) ?? list[0];
+  const milestone = identity(s, active.kind);
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+        <strong style={{ fontSize: '0.92rem', color: 'var(--ink-secondary)' }}>이번 시즌 목표</strong>
+        <span style={{ fontSize: '0.8rem', color: 'var(--ink-tertiary)' }}>
+          예상 선발 {duel.starts}회 · 경쟁 {duel.rival}({duel.level})
+        </span>
+      </div>
+      <div className="plan-tabs">
+        {list.map((g) => (
+          <button
+            key={g.kind}
+            type="button"
+            aria-pressed={active.kind === g.kind}
+            onClick={() => choose({ ...s, ambition: g.kind })}
+          >
+            {g.kind === 'CRAFT' ? '빅매치' : g.title}
+          </button>
+        ))}
+      </div>
+      <div
+        style={{
+          marginTop: 10,
+          padding: '11px 14px',
+          borderRadius: 12,
+          background: '#f7f8fa',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 8,
+          flexWrap: 'wrap',
+          fontSize: '0.86rem',
+        }}
+      >
+        <strong>
+          {active.unit} {active.target}회
+        </strong>
+        <span style={{ color: 'var(--pitch-bright)', fontWeight: 620, fontSize: '0.8rem' }}>
+          {active.reward} ({milestone.count}/3)
+        </span>
+      </div>
+      {!!s.adaptation && (
+        <p style={{ fontSize: '0.78rem', color: '#b6570a', marginTop: 8 }}>
+          새 팀 적응 중 (전반기 평점 −{s.adaptation})
+        </p>
+      )}
+      {s.activeInjury && (
+        <p style={{ fontSize: '0.78rem', color: '#d7374d', marginTop: 8 }}>
+          부상 회복 중 · 잔여 {s.activeInjury.weeksOut}주
+        </p>
+      )}
     </div>
-    <div className="goal">
-      <div><strong>{active.unit} {active.target}회</strong><p>{active.reward}　{active.cost}</p></div>
+  );
+}
+
+export function Midpoint({ s }: { s: CareerState }) {
+  const g = s.objective;
+  const n = g ? progress(s, g.kind) : 0;
+  return (
+    <div className="midpoint" style={{ marginBottom: 12 }}>
+      {g && (
+        <>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.88rem' }}>
+            <strong>
+              목표: {g.unit} {n} / {g.target}
+            </strong>
+            <span style={{ color: n >= g.target ? '#1b64da' : 'var(--ink-tertiary)', fontWeight: 680, fontSize: '0.8rem' }}>
+              {n >= g.target ? '달성 완료' : `${g.target - n}회 남음`}
+            </span>
+          </div>
+          <progress value={n} max={g.target} />
+        </>
+      )}
+      {s.activeInjury && (
+        <p style={{ color: '#d7374d', fontSize: '0.8rem', marginTop: 4 }}>
+          {s.activeInjury.name} 잔여 {s.activeInjury.weeksOut}주
+        </p>
+      )}
     </div>
-    <details className="more">
-      <summary>전반기 예상 선발 {duel.starts}회 <ChevronDown size={16}/></summary>
-      <p>{s.name} OVR {s.ovr}　vs　{duel.rival} OVR {duel.level}</p>
-      <p>{club.managerName} 감독의 {TACTIC_INFO[club.tactic].short} 전술과 궁합 {fit}등급. 신뢰 {s.trust}점으로 반 시즌 선발 약속은 {promises[s.contract.squadRole]}회입니다. 부상과 폼에 따라 바뀝니다.</p>
-      <p>같은 목표를 세 시즌 달성하면 영구 보상을 받습니다. {milestone.name} {milestone.earned?'달성':milestone.count+'/3'}　{milestone.bonus}</p>
-    </details>
-    {!!s.adaptation && <p>새 팀 적응기　전반기 평점 −{s.adaptation}, 성장 속도 −{(s.adaptation*50).toFixed(1)}%</p>}
-    {s.activeInjury && <p>{s.activeInjury.name} 회복까지 {s.activeInjury.weeksOut}주</p>}
-    {prior?.goal.kind==='CRAFT' && prior.value>=prior.goal.target && <p>지난 시즌 목표 보상으로 빅매치 성공률 +5%p 적용 중</p>}
-  </section>;
+  );
 }
 
-export function Midpoint({s}:{s:CareerState}) {
-  const g=s.objective;
-  const n=g?progress(s,g.kind):0;
-  return <div className="midpoint">
-    {g && <><strong>{g.unit}　{n} / {g.target}회</strong><progress value={n} max={g.target}/>
-      <p>{n>=g.target?'목표 달성　'+g.reward:`후반기에 ${g.target-n}회 더 필요합니다.`}</p></>}
-    {s.activeInjury && <p>{s.activeInjury.name}　잔여 {s.activeInjury.weeksOut}주 / 후반기 최대 {Math.max(0,20-s.activeInjury.weeksOut)}경기 가능</p>}
-  </div>;
+export function Scout({ s, o }: { s: CareerState; o: TransferOffer }) {
+  const club = s.clubs[o.clubId];
+  const duel = competition(s, club.id, o.squadRole, o.compatGrade, 55);
+  return (
+    <div className="scout" style={{ marginTop: 4 }}>
+      예상 선발 <strong>{duel.starts}회</strong> · 경쟁자 {duel.rival}({duel.level})
+      {o.transferFee > 0 ? ` · 이적료 ${o.transferFee}억` : ''}
+    </div>
+  );
 }
 
-export function Scout({s,o}:{s:CareerState;o:TransferOffer}) {
-  const club=s.clubs[o.clubId];
-  const duel=competition(s,club.id,o.squadRole,o.compatGrade,55);
-  const home=s.clubs[s.contract.clubId];
-  const stay=competition(s,home.id,s.contract.squadRole,getEffectiveCompatibility(s.roleId,home.tactic,s.traits),s.trust);
-  return <div className="scout">
-    <strong>반 시즌 예상 선발 {duel.starts}회</strong>　잔류 시 {stay.starts}회
-    <p>{club.managerName} 감독 / {TACTIC_INFO[club.tactic].short} / 경쟁자 {duel.rival} OVR {duel.level}</p>
-    <p>{o.isLoan?'시즌 종료 후 복귀':o.transferFee?`구단 간 이적료 ${o.transferFee}억`:'자유 이적'}　첫 반 시즌 평점 −{home.leagueId===club.leagueId?'0.08':'0.23'}</p>
-  </div>;
-}
-
-export function Review({record}:{record:SeasonRecord}) {
-  const r=record.report;
-  if(!r) return null;
-  const {ledger:l,goal:g}=r;
-  const hit=r.value>=g.target;
-  return <div className="review">
-    <strong>{hit?'목표 달성':'목표 미달'}　{g.unit} {r.value} / {g.target}회</strong>
-    <p>{r.result}　시즌 명성 {r.reputationDelta>0?'+':''}{r.reputationDelta}</p>
-    <p>{r.standing}</p>
-    <details className="more">
-      <summary>성장과 정산 내역　{l.net>=0?'+':''}{l.net}억 <ChevronDown size={16}/></summary>
-      {r.growth.map(line=><p key={line}>{line}</p>)}
-      <p>연봉 {l.wage}억　후원 {l.sponsor}억</p>
-      <p>세금 −{l.tax}억　수수료 −{l.agent}억　스태프 −{l.upkeep}억</p>
-      <strong>정산 후 자산 {l.balance}억</strong>
-    </details>
-  </div>;
+export function Review({ record }: { record: SeasonRecord }) {
+  const r = record.report;
+  if (!r) return null;
+  const { ledger: l, goal: g } = r;
+  const hit = r.value >= g.target;
+  return (
+    <div className="review" style={{ marginBottom: 0 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <strong style={{ color: hit ? '#1b64da' : '#b6570a' }}>
+          {hit ? '목표 달성' : '목표 미달'} ({r.value}/{g.target})
+        </strong>
+        <span style={{ fontSize: '0.84rem', fontWeight: 660 }}>
+          명성 {r.reputationDelta >= 0 ? `+${r.reputationDelta}` : r.reputationDelta} · 순수입{' '}
+          <strong style={{ color: l.net >= 0 ? '#1b64da' : '#d7374d' }}>
+            {l.net >= 0 ? `+${l.net}` : l.net}억
+          </strong>
+        </span>
+      </div>
+      <details className="more" style={{ marginTop: 6 }}>
+        <summary style={{ minHeight: 30, fontSize: '0.82rem' }}>
+          상세 정산 · 성장 내역 <ChevronDown size={15} />
+        </summary>
+        <p>{r.result} · {r.standing}</p>
+        {r.growth.map((line) => (
+          <p key={line}>{line}</p>
+        ))}
+        <p>
+          연봉 {l.wage}억 + 후원 {l.sponsor}억 − 세금 {l.tax}억 − 스태프/수수료 {(l.upkeep + l.agent).toFixed(2)}억 = 자산{' '}
+          <strong>{l.balance}억</strong>
+        </p>
+      </details>
+    </div>
+  );
 }

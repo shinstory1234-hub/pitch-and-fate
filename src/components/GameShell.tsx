@@ -7,7 +7,6 @@ import {
   Activity,
   AlertTriangle,
   ChevronDown,
-  ChevronUp,
   Lock,
   Newspaper,
   Shield,
@@ -72,12 +71,6 @@ const SQUAD_ROLE_KO: Record<SquadRole, string> = {
   BENCH: '벤치 후보',
 };
 
-const DIFFICULTY_KO: Record<string, string> = {
-  PRO: '프로',
-  WORLD_CLASS: '월드클래스',
-  HARDCORE: '하드코어',
-};
-
 const FORM_LABEL: Record<number, { text: string; cls: string }> = {
   [-2]: { text: '슬럼프 (-10%)', cls: 'badge-red' },
   [-1]: { text: '컨디션 저하 (-5%)', cls: 'badge-amber' },
@@ -127,7 +120,6 @@ export function GameShell() {
   const [activeTab, setActiveTab] = useState<'PLAY' | 'STAFF' | 'HISTORY' | 'NEWS'>('PLAY');
   const [mobileSection, setMobileSection] = useState<'PLAY' | 'DOSSIER' | 'STAFF' | 'HISTORY' | 'NEWS'>('PLAY');
   const [dossierTab, setDossierTab] = useState<'STATS' | 'CLUB'>('STATS');
-  const [showBriefing, setShowBriefing] = useState(false);
   const [confirmRetire, setConfirmRetire] = useState(false);
 
   const commitCareer = (next: CareerState) => {
@@ -204,6 +196,12 @@ export function GameShell() {
 
   const latestSeason = career.history[career.history.length - 1];
   const stepIndex = getSeasonStepIndex(career);
+  const portraitUrl = {
+    FW: '/debut-st.webp',
+    MF: '/debut-cm.webp',
+    DF: '/debut-cb.webp',
+    GK: '/debut-gk.webp',
+  }[career.positionGroup];
 
   const handleToggleFocus = (idx: number) => {
     if (career.focusStats.includes(idx)) return;
@@ -234,16 +232,18 @@ export function GameShell() {
       {/* Pro Player Identity Card */}
       <div className="player-card-hero">
         <div className="player-card-body">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
             <div style={{ display: 'flex', gap: 11, alignItems: 'center', minWidth: 0 }}>
-              <div className="club-crest" style={{ background: club.primaryColor, color: '#fff' }}>
-                {club.shortName}
-              </div>
+              <div
+                className="player-avatar"
+                style={{ backgroundImage: `url(${portraitUrl})` }}
+                aria-hidden="true"
+              />
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 730, fontSize: '1.12rem', lineHeight: 1.2, display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
+                <div style={{ fontWeight: 740, fontSize: '1.12rem', lineHeight: 1.2, display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
                   <span>{career.name}</span>
                   <span style={{ fontSize: '0.76rem', color: 'var(--ink-secondary)', fontWeight: 600 }}>
-                    만 {career.age}세
+                    {career.age}세
                   </span>
                 </div>
                 <div style={{ fontSize: '0.79rem', color: 'var(--ink-secondary)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -601,156 +601,120 @@ export function GameShell() {
         career.currentHalfApps > 0
           ? (career.currentHalfRatingSum / career.currentHalfApps).toFixed(2)
           : '6.50';
+      const topComment = career.midseasonComments?.[0];
       return (
-        <div className="stage-enter" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className="stage-enter" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div className="sheet-elevated">
-            <div className="sheet-header">
-              <div>
-                <div className="section-kicker" style={{ color: '#256fd8' }}>
-                  {career.seasonYear} 시즌 전반기 결산
-                </div>
-                <h2 style={{ fontSize: '1.35rem', fontWeight: 730, marginTop: 3 }}>
-                  겨울 이적시장
-                </h2>
-              </div>
-              <button
-                id="btn-winter-proceed"
-                className="btn btn-primary"
-                onClick={() => commitCareer(handleWinterDecision(career, 'PROCEED'))}
-              >
-                후반기 시작
-              </button>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <span className="section-kicker">{career.seasonYear} 전반기 결산</span>
+              <span className="phase-pill">겨울 시장</span>
             </div>
+            <h2 style={{ fontSize: '1.35rem', fontWeight: 760 }}>
+              {career.midseasonHeadline ?? `${club.name} 전반기 마무리`}
+            </h2>
 
-            <Midpoint s={career}/>
             {career.lastEventMessage && (
-              <div className="diag-item" style={{ marginBottom: 14 }}>
-                <div style={{ fontSize: '0.86rem', fontWeight: 700 }}>{career.lastEventMessage}</div>
+              <div className="diag-item" style={{ marginTop: 12 }}>
+                <div style={{ fontSize: '0.84rem', fontWeight: 680 }}>{career.lastEventMessage}</div>
               </div>
             )}
 
-            <div className="stat-mini-grid" style={{ marginBottom: 14 }}>
-              <div className="stat-mini-cell">
-                <span className="stat-mini-label">전반기 출전 (선발)</span>
-                <span className="stat-mini-val">
-                  {career.currentHalfApps}{' '}
-                  <span style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)' }}>({career.currentHalfStarts})</span>
+            <div className="hero-kpi-grid">
+              <div className="hero-kpi">
+                <span className="hero-kpi-lbl">출전 (선발)</span>
+                <span className="hero-kpi-val">
+                  {career.currentHalfApps}
+                  <small style={{ fontSize: '0.78rem', marginLeft: 3 }}>({career.currentHalfStarts})</small>
                 </span>
               </div>
-              <div className="stat-mini-cell">
-                <span className="stat-mini-label">전반기 평균 평점</span>
-                <span className="stat-mini-val" style={{ color: Number(avgHalf) >= 7.2 ? '#256fd8' : '#191f28' }}>
-                  {avgHalf}
-                </span>
+              <div className="hero-kpi">
+                <span className="hero-kpi-lbl">평균 평점</span>
+                <span className={`hero-kpi-val ${Number(avgHalf) >= 7.2 ? 'accent' : ''}`}>{avgHalf}</span>
               </div>
-              <div className="stat-mini-cell">
-                <span className="stat-mini-label">
+              <div className="hero-kpi">
+                <span className="hero-kpi-lbl">
                   {career.positionGroup === 'GK'
-                    ? '선방 / 클린시트'
+                    ? '선방 / CS'
                     : career.positionGroup === 'DF'
-                      ? '태클 / 클린시트'
+                      ? '태클 / CS'
                       : '골 / 도움'}
                 </span>
-                <span className="stat-mini-val">
+                <span className="hero-kpi-val">
                   {career.positionGroup === 'GK'
-                    ? `${career.currentHalfMetrics.saves} / ${career.currentHalfMetrics.cleanSheets}`
+                    ? `${career.currentHalfMetrics.saves}/${career.currentHalfMetrics.cleanSheets}`
                     : career.positionGroup === 'DF'
-                      ? `${career.currentHalfMetrics.tacklesWon} / ${career.currentHalfMetrics.cleanSheets}`
-                      : `${career.currentHalfMetrics.goals} / ${career.currentHalfMetrics.assists}`}
+                      ? `${career.currentHalfMetrics.tacklesWon}/${career.currentHalfMetrics.cleanSheets}`
+                      : `${career.currentHalfMetrics.goals}/${career.currentHalfMetrics.assists}`}
                 </span>
               </div>
             </div>
 
-            {career.midseasonComments && career.midseasonComments.length > 0 && (
-              <div className="fan-feed" style={{ marginTop: 0, marginBottom: 16, paddingTop: 12 }}>
-                <div className="fan-feed-title">전반기 팬 커뮤니티 반응</div>
-                {career.midseasonComments.map((c, idx) => (
-                  <div key={idx} className={`fan-comment ${c.tone.toLowerCase()}`}>
-                    <div className="fan-meta">
-                      <strong>{c.author}</strong>
-                      <span className="num">추천 {c.likes}</span>
-                    </div>
-                    <div className="fan-text">{c.text}</div>
-                  </div>
-                ))}
+            <Midpoint s={career} />
+
+            {topComment && (
+              <div className={`fan-comment ${topComment.tone.toLowerCase()}`} style={{ marginBottom: 14 }}>
+                <div className="fan-meta">
+                  <strong>팬 반응 · {topComment.author}</strong>
+                  <span className="num">추천 {topComment.likes}</span>
+                </div>
+                <div className="fan-text">{topComment.text}</div>
               </div>
             )}
 
-            {/* Winter Tactical Actions */}
-            <div style={{ paddingTop: 14, borderTop: '1px solid var(--border-subtle)' }}>
-              <div className="section-kicker" style={{ marginBottom: 10 }}>
-                겨울에 할 수 있는 일
-              </div>
-              <div className="mode-grid">
-                <button
-                  id="btn-winter-rehab"
-                  type="button"
-                  className="choice-card"
-                  disabled={career.winterActionUsed || career.wealth < 0.5}
-                  onClick={() => commitCareer(handleWinterDecision(career, 'MEDICAL_CAMP'))}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <strong style={{ fontSize: '0.88rem' }}>겨울 재활 캠프</strong>
-                    <span className="badge badge-green">-0.5억</span>
-                  </div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--ink-secondary)', marginTop: 4 }}>
-                    {career.winterActionUsed?'이번 겨울에는 이미 선택했어요.':'피로 -24, 부상 기간 4주 단축 후 후반기 시작'}
-                  </div>
-                  {career.wealth < 0.5 && (
-                    <span className="disabled-reason">
-                      보유 자산 {career.wealth.toFixed(2)}억
-                    </span>
-                  )}
-                </button>
+            <button
+              id="btn-winter-proceed"
+              className="btn btn-primary btn-lg btn-block"
+              onClick={() => commitCareer(handleWinterDecision(career, 'PROCEED'))}
+            >
+              후반기 시작하기
+            </button>
 
-                {!career.winterActionUsed && career.scenario?.scenarioId !== 'ONE_CLUB_LEGEND' && (
-                  <>
-                    <button
-                      id="btn-winter-leak"
-                      type="button"
-                      className="choice-card"
-                      onClick={() => commitCareer(handleWinterDecision(career, 'AGENT_LEAK'))}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <strong style={{ fontSize: '0.88rem' }}>언론 플레이</strong>
-                        <span className="badge badge-amber">신뢰 -14</span>
-                      </div>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--ink-secondary)', marginTop: 4 }}>
-                        바이아웃을 낮추고 이적 제안을 유도해요
-                      </div>
-                    </button>
-
-                    <button
-                      id="btn-winter-strike"
-                      type="button"
-                      className="choice-card"
-                      onClick={() => commitCareer(handleWinterDecision(career, 'STRIKE'))}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <strong style={{ fontSize: '0.88rem', color: '#d7374d' }}>훈련 불참</strong>
-                        <span className="badge badge-red">성공률 50%</span>
-                      </div>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--ink-secondary)', marginTop: 4 }}>
-                        이적 강행 (실패 시 2군 강등)
-                      </div>
-                    </button>
-                  </>
-                )}
-              </div>
+            <div className="winter-actions">
+              <button
+                id="btn-winter-rehab"
+                type="button"
+                className="winter-act-btn"
+                disabled={career.winterActionUsed || career.wealth < 0.5}
+                onClick={() => commitCareer(handleWinterDecision(career, 'MEDICAL_CAMP'))}
+              >
+                재활 캠프
+                <span>-0.5억 · 피로 -24</span>
+              </button>
+              {!career.winterActionUsed && career.scenario?.scenarioId !== 'ONE_CLUB_LEGEND' ? (
+                <>
+                  <button
+                    id="btn-winter-leak"
+                    type="button"
+                    className="winter-act-btn"
+                    onClick={() => commitCareer(handleWinterDecision(career, 'AGENT_LEAK'))}
+                  >
+                    언론 플레이
+                    <span>신뢰 -14 · 이적 유도</span>
+                  </button>
+                  <button
+                    id="btn-winter-strike"
+                    type="button"
+                    className="winter-act-btn"
+                    style={{ color: '#d7374d' }}
+                    onClick={() => commitCareer(handleWinterDecision(career, 'STRIKE'))}
+                  >
+                    훈련 불참
+                    <span>50% 이적 / 2군</span>
+                  </button>
+                </>
+              ) : (
+                <div style={{ gridColumn: 'span 2', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.78rem', color: 'var(--ink-tertiary)' }}>
+                  겨울 행동 완료
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Winter Offers */}
-          <div className="sheet">
-            <div className="sheet-header">
-              <span className="sheet-title">이적과 임대 제안 ({career.pendingOffers.length})</span>
-
-            </div>
-            {career.pendingOffers.length === 0 ? (
-              <p style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
-                이번 겨울엔 새 제안이 없어요.
-              </p>
-            ) : (
+          {career.pendingOffers.length > 0 && (
+            <div className="sheet">
+              <div className="sheet-header" style={{ marginBottom: 6 }}>
+                <span className="sheet-title">겨울 영입 제안 ({career.pendingOffers.length})</span>
+              </div>
               <div className="choice-grid">
                 {career.pendingOffers.map((offer) => {
                   const oc = career.clubs[offer.clubId];
@@ -763,22 +727,19 @@ export function GameShell() {
                           {oc.shortName}
                         </div>
                         <div>
-                          <div style={{ fontWeight: 650, fontSize: '0.96rem', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <div style={{ fontWeight: 700, fontSize: '0.96rem', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                             <span>{oc.name}</span>
                             <span className={`step-tag ${stepTag.tone}`}>{stepTag.text}</span>
-                            <span style={{ fontSize: '0.76rem', color: 'var(--ink-secondary)', fontWeight: 600 }}>
-                              {ol.name} · 팀 OVR {oc.avgOvr}
-                            </span>
                           </div>
                           <div className="offer-decision">
-                            <span>역할 <strong>{SQUAD_ROLE_KO[offer.squadRole]}</strong></span>
+                            <span>{ol.name}</span>
+                            <span><strong>{SQUAD_ROLE_KO[offer.squadRole]}</strong></span>
+                            <span>연봉 <strong>{offer.baseWage}억</strong></span>
                             <span>궁합 <strong>{offer.compatGrade}</strong></span>
-                            <span>초안 연봉 <strong>{offer.baseWage}억</strong></span>
-                            <span>{TACTIC_INFO[oc.tactic].short} 전술</span>
                           </div>
-                          <Scout s={career} o={offer}/>
+                          <Scout s={career} o={offer} />
                           {offer.blockedByClub && (
-                            <div style={{ fontSize: '0.76rem', color: '#d7374d', fontWeight: 700, marginTop: 6, display: 'flex', alignItems: 'center', gap: 4 }}>
+                            <div style={{ fontSize: '0.76rem', color: '#d7374d', fontWeight: 700, marginTop: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
                               <Lock size={12} /> {offer.blockReason}
                             </div>
                           )}
@@ -795,8 +756,8 @@ export function GameShell() {
                   );
                 })}
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       );
     }
@@ -805,8 +766,8 @@ export function GameShell() {
       const isFA = career.contract.yearsLeft <= 0;
       const ovrDelta = latestSeason ? latestSeason.ovrEnd - latestSeason.ovrStart : 0;
       return (
-        <div className="stage-enter" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {/* Season Settlement Card */}
+        <div className="stage-enter" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {/* Season Settlement Hero Card */}
           {latestSeason && (
             <div className="sheet-elevated">
               {latestSeason.headline && (
@@ -816,18 +777,16 @@ export function GameShell() {
                 </div>
               )}
 
-              <div className="sheet-header">
+              <div className="hero-ovr-row">
                 <div>
-                  <div className="section-kicker" style={{ color: '#256fd8' }}>
-                    {latestSeason.seasonYear} 시즌 최종 결산
+                  <div className="section-kicker">{latestSeason.clubName} · 리그 {latestSeason.leagueFinish}위</div>
+                  <div className="hero-ovr-big num">
+                    OVR {latestSeason.ovrStart} → {latestSeason.ovrEnd}
+                    <span className={`hero-ovr-delta ${ovrDelta < 0 ? 'down' : ''}`}>
+                      {ovrDelta >= 0 ? `+${ovrDelta}` : ovrDelta}
+                    </span>
                   </div>
-                  <h2 style={{ fontSize: '1.42rem', fontWeight: 730, marginTop: 3 }}>
-                    {latestSeason.clubName}　리그 {latestSeason.leagueFinish}위
-                  </h2>
                 </div>
-                <span className={`badge display-num ${ovrDelta >= 0 ? 'badge-green' : 'badge-red'}`} style={{ fontSize: '1rem', padding: '6px 12px' }}>
-                  OVR {latestSeason.ovrStart} → {latestSeason.ovrEnd} ({ovrDelta >= 0 ? `+${ovrDelta}` : ovrDelta})
-                </span>
               </div>
 
               {latestSeason.statsDelta && latestSeason.statsDelta.some((d) => d !== 0) && (
@@ -842,59 +801,44 @@ export function GameShell() {
                 </div>
               )}
 
-              <div className="stat-mini-grid">
-                <div className="stat-mini-cell">
-                  <span className="stat-mini-label">출전 (선발)</span>
-                  <span className="stat-mini-val">
-                    {latestSeason.apps}{' '}
-                    <span style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)' }}>({latestSeason.starts})</span>
+              <div className="hero-kpi-grid">
+                <div className="hero-kpi">
+                  <span className="hero-kpi-lbl">출전 (선발)</span>
+                  <span className="hero-kpi-val">
+                    {latestSeason.apps}
+                    <small style={{ fontSize: '0.78rem', marginLeft: 3 }}>({latestSeason.starts})</small>
                   </span>
                 </div>
-                <div className="stat-mini-cell">
-                  <span className="stat-mini-label">시즌 평균 평점</span>
-                  <span className="stat-mini-val" style={{ color: latestSeason.avgRating >= 7.3 ? '#256fd8' : '#191f28' }}>
+                <div className="hero-kpi">
+                  <span className="hero-kpi-lbl">시즌 평점</span>
+                  <span className={`hero-kpi-val ${latestSeason.avgRating >= 7.3 ? 'accent' : ''}`}>
                     {latestSeason.avgRating.toFixed(2)}
                   </span>
                 </div>
-                {career.positionGroup === 'FW' && (
-                  <div className="stat-mini-cell">
-                    <span className="stat-mini-label">골 / 도움 (xG차)</span>
-                    <span className="stat-mini-val">
-                      {latestSeason.metrics.goals} / {latestSeason.metrics.assists}{' '}
-                      <span style={{ fontSize: '0.82rem', color: latestSeason.metrics.xgDelta >= 0 ? '#256fd8' : '#d7374d' }}>
-                        ({latestSeason.metrics.xgDelta >= 0 ? `+${latestSeason.metrics.xgDelta}` : latestSeason.metrics.xgDelta})
-                      </span>
-                    </span>
-                  </div>
-                )}
-                {career.positionGroup === 'MF' && (
-                  <div className="stat-mini-cell">
-                    <span className="stat-mini-label">키패스 / 패스 성공률</span>
-                    <span className="stat-mini-val">
-                      {latestSeason.metrics.keyPasses} / {latestSeason.metrics.passAcc}%
-                    </span>
-                  </div>
-                )}
-                {career.positionGroup === 'DF' && (
-                  <div className="stat-mini-cell">
-                    <span className="stat-mini-label">클린시트 / 태클</span>
-                    <span className="stat-mini-val">
-                      {latestSeason.metrics.cleanSheets} / {latestSeason.metrics.tacklesWon}
-                    </span>
-                  </div>
-                )}
-                {career.positionGroup === 'GK' && (
-                  <div className="stat-mini-cell">
-                    <span className="stat-mini-label">선방률 / 클린시트</span>
-                    <span className="stat-mini-val">
-                      {latestSeason.metrics.savePct}% / {latestSeason.metrics.cleanSheets}
-                    </span>
-                  </div>
-                )}
+                <div className="hero-kpi">
+                  <span className="hero-kpi-lbl">
+                    {career.positionGroup === 'GK'
+                      ? '선방률 / CS'
+                      : career.positionGroup === 'DF'
+                        ? 'CS / 태클'
+                        : career.positionGroup === 'MF'
+                          ? '키패스 / 패스%'
+                          : '골 / 도움'}
+                  </span>
+                  <span className="hero-kpi-val">
+                    {career.positionGroup === 'GK'
+                      ? `${latestSeason.metrics.savePct}%/${latestSeason.metrics.cleanSheets}`
+                      : career.positionGroup === 'DF'
+                        ? `${latestSeason.metrics.cleanSheets}/${latestSeason.metrics.tacklesWon}`
+                        : career.positionGroup === 'MF'
+                          ? `${latestSeason.metrics.keyPasses}/${latestSeason.metrics.passAcc}%`
+                          : `${latestSeason.metrics.goals}/${latestSeason.metrics.assists}`}
+                  </span>
+                </div>
               </div>
 
               {(latestSeason.trophies.length > 0 || latestSeason.awards.length > 0) && (
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
                   {latestSeason.trophies.map((t, i) => (
                     <span key={`t-${i}`} className="badge badge-gold">
                       <Trophy size={12} /> {t}
@@ -908,12 +852,12 @@ export function GameShell() {
                 </div>
               )}
 
-              <Review record={latestSeason}/>
+              <Review record={latestSeason} />
 
               {latestSeason.fanComments && latestSeason.fanComments.length > 0 && (
                 <div className="fan-feed">
-                  <div className="fan-feed-title">실시간 팬 커뮤니티 반응</div>
-                  {latestSeason.fanComments.map((c, idx) => (
+                  <div className="fan-feed-title">실시간 팬 반응</div>
+                  {latestSeason.fanComments.slice(0, 2).map((c, idx) => (
                     <div key={idx} className={`fan-comment ${c.tone.toLowerCase()}`}>
                       <div className="fan-meta">
                         <strong>{c.author}</strong>
@@ -927,55 +871,48 @@ export function GameShell() {
             </div>
           )}
 
-          {/* Summer Transfer & Contract Market */}
+          {/* Summer Transfer & Next Season Action */}
           <div className="sheet">
-            <div className="sheet-header">
-              <div>
-                <div className="section-kicker" style={{ color: '#256fd8' }}>
-                  {career.seasonYear} 시즌
-                </div>
-                <h3 className="sheet-title" style={{ marginTop: 3 }}>
-                  여름 이적시장 {isFA && <span className="badge badge-gold">자유계약</span>}
-                </h3>
-              </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {!isFA ? (
-                  <button
-                    id="btn-summer-stay"
-                    className="btn btn-primary btn-sm"
-                    onClick={() => commitCareer(stayAtCurrentClubSummer(career))}
-                  >
-                    {club.name} 잔류
-                  </button>
-                ) : (
-                  <button
-                    id="btn-summer-renew"
-                    className="btn btn-primary btn-sm"
-                    onClick={() => commitCareer(openRenewalNegotiation(career))}
-                  >
-                    {club.name} 재계약 협상
-                  </button>
-                )}
-                {!isFA && (
-                  <button
-                    id="btn-summer-ask-renew"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => commitCareer(openRenewalNegotiation(career))}
-                  >
-                    계약 조건 재협상
-                  </button>
-                )}
-              </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, gap: 8, flexWrap: 'wrap' }}>
+              <h3 className="sheet-title">
+                다음 시즌 거취 {isFA && <span className="badge badge-gold">자유계약</span>}
+              </h3>
+              {!isFA && (
+                <button
+                  id="btn-summer-ask-renew"
+                  className="text-link"
+                  onClick={() => commitCareer(openRenewalNegotiation(career))}
+                >
+                  재계약 협상
+                </button>
+              )}
             </div>
 
-            {career.pendingOffers.length === 0 ? (
-              <p style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
-                {career.scenario?.scenarioId === 'ONE_CLUB_LEGEND'
-                  ? '원클럽 레전드 시나리오에서는 타 구단 이적이 금지됩니다.'
-                  : '다른 팀에서 온 제안이 없어요.'}
-              </p>
+            {!isFA ? (
+              <button
+                id="btn-summer-stay"
+                className="btn btn-primary btn-lg btn-block"
+                style={{ marginBottom: career.pendingOffers.length > 0 ? 16 : 0 }}
+                onClick={() => commitCareer(stayAtCurrentClubSummer(career))}
+              >
+                {club.name} 잔류 · {career.seasonYear} 시즌 준비
+              </button>
             ) : (
+              <button
+                id="btn-summer-renew"
+                className="btn btn-primary btn-lg btn-block"
+                style={{ marginBottom: career.pendingOffers.length > 0 ? 16 : 0 }}
+                onClick={() => commitCareer(openRenewalNegotiation(career))}
+              >
+                {club.name} 재계약 협상하기
+              </button>
+            )}
+
+            {career.pendingOffers.length > 0 && (
               <div className="choice-grid">
+                <div className="section-kicker" style={{ marginTop: 2 }}>
+                  도착한 이적 제안 ({career.pendingOffers.length})
+                </div>
                 {career.pendingOffers.map((offer, idx) => {
                   const oc = career.clubs[offer.clubId];
                   const ol = LEAGUES[oc.leagueId];
@@ -987,23 +924,19 @@ export function GameShell() {
                           {oc.shortName}
                         </div>
                         <div>
-                          <div style={{ fontWeight: 650, fontSize: '0.96rem', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <div style={{ fontWeight: 700, fontSize: '0.96rem', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                             <span>{oc.name}</span>
                             <span className={`step-tag ${stepTag.tone}`}>{stepTag.text}</span>
-                            <span style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--ink-secondary)' }}>
-                              {ol.name} · 팀 평균 OVR {oc.avgOvr}
-                            </span>
                           </div>
                           <div className="offer-decision">
-                            <span>역할 <strong>{SQUAD_ROLE_KO[offer.squadRole]}</strong></span>
+                            <span>{ol.name}</span>
+                            <span><strong>{SQUAD_ROLE_KO[offer.squadRole]}</strong></span>
+                            <span>연봉 <strong>{offer.baseWage}억</strong></span>
                             <span>궁합 <strong>{offer.compatGrade}</strong></span>
-                            <span>초안 연봉 <strong>{offer.baseWage}억</strong></span>
-                            <span>바이아웃 <strong>{offer.buyout}억</strong></span>
-                            <span>{TACTIC_INFO[oc.tactic].short} 전술</span>
                           </div>
-                          <Scout s={career} o={offer}/>
+                          <Scout s={career} o={offer} />
                           {offer.blockedByClub && (
-                            <div style={{ fontSize: '0.76rem', color: '#d7374d', fontWeight: 700, marginTop: 6, display: 'flex', alignItems: 'center', gap: 4 }}>
+                            <div style={{ fontSize: '0.76rem', color: '#d7374d', fontWeight: 700, marginTop: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
                               <Lock size={12} /> {offer.blockReason}
                             </div>
                           )}
@@ -1012,11 +945,11 @@ export function GameShell() {
 
                       <button
                         id={`btn-offer-neg-${idx}`}
-                        className="btn btn-primary btn-sm"
+                        className="btn btn-secondary btn-sm"
                         disabled={offer.blockedByClub}
                         onClick={() => commitCareer(openNegotiationForOffer(career, offer, false))}
                       >
-                        {offer.isLoan ? '임대 협상하기' : '이적 협상하기'}
+                        협상
                       </button>
                     </div>
                   );
@@ -1028,98 +961,45 @@ export function GameShell() {
       );
     }
 
-    /* ==================== PRESEASON STAGE ==================== */
+    /* ==================== PRESEASON STAGE (1 CLEAN FOCUSED CARD) ==================== */
     const warnCount = career.diagnostics.filter((d) => d.severity === 'DANGER' || d.severity === 'WARN').length;
     const ladder = getCareerLadder(career);
 
     return (
-      <div className="stage-enter preseason" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {/* Career Ladder Strip + 1-Tap Quick Start */}
-        <div className="career-ladder">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-            <div>
-              <span className="section-kicker">커리어 계단</span>{' '}
-              <strong style={{ fontSize: '0.86rem', color: 'var(--pitch-bright)', marginLeft: 4 }}>
-                {ladder.currentLabel}
-              </strong>
+      <div className="stage-enter" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="sheet-elevated" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          {/* Compact Season & Career Ladder Header */}
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <span className="section-kicker">{club.name} · {league.name}</span>
+              <span className="phase-pill">{ladder.currentLabel}</span>
             </div>
-            <button
-              id="btn-quick-start-season"
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => commitCareer(startSeasonFirstHalf(career))}
-            >
-              {career.seasonYear} 바로 시작
-            </button>
-          </div>
-          <div className="ladder-steps">
-            {ladder.labels.map((lbl, idx) => (
-              <span
-                key={lbl}
-                className={`ladder-step ${idx === ladder.step ? 'current' : idx < ladder.step ? 'done' : ''}`}
-              >
-                {lbl}
-              </span>
-            ))}
-          </div>
-          <p className="ladder-hint">{ladder.nextHint}</p>
-        </div>
-
-        <Plan s={career} choose={commitCareer}/>
-        <div className="sheet briefing">
-          <button
-            type="button"
-            onClick={() => setShowBriefing((v) => !v)}
-            style={{
-              width: '100%',
-              background: 'transparent',
-              border: 'none',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: 10,
-            }}
-          >
-            <span className="sheet-title" style={{ fontSize: '0.96rem' }}>
-              코치 의견
-              {warnCount > 0 && <span className="badge badge-amber">주의 {warnCount}건</span>}
-            </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.825rem', color: 'var(--ink-secondary)' }}>
-              <span>{league.styleLabel} 리그</span>
-              {showBriefing ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-            </span>
-          </button>
-
-          {showBriefing && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
-              {career.diagnostics.map((d, i) => (
-                <div
-                  key={i}
-                  className={`diag-item ${d.severity === 'DANGER' ? 'danger' : d.severity === 'WARN' ? 'warn' : ''}`}
+            <h2 style={{ fontSize: '1.42rem', fontWeight: 780, marginTop: 4 }}>
+              {career.seasonYear} 시즌 준비
+            </h2>
+            <div className="ladder-inline" aria-label="커리어 단계">
+              {ladder.labels.map((lbl, idx) => (
+                <span
+                  key={lbl}
+                  className={`ladder-pip ${idx === ladder.step ? 'current' : idx < ladder.step ? 'done' : ''}`}
                 >
-                  <div style={{ fontWeight: 650, fontSize: '0.84rem' }}>{d.title}</div>
-                  <div style={{ fontSize: '0.825rem', color: 'var(--ink-secondary)', marginTop: 2 }}>{d.detail}</div>
-                </div>
+                  {lbl}
+                </span>
               ))}
             </div>
-          )}
-        </div>
-
-        {/* Unified Preseason Control Deck */}
-        <div className="sheet-elevated">
-          <div className="sheet-header">
-            <div>
-
-              <h2 className="sheet-title" style={{ marginTop: 3, fontSize: '1.16rem' }}>
-                훈련 강도
-              </h2>
-            </div>
-            <span className="badge badge-muted">{TACTIC_INFO[club.tactic].name}</span>
           </div>
 
-          {/* 1. Training Preset */}
-          <div style={{ marginBottom: 20 }}>
+          {/* 1. Season Goal */}
+          <Plan s={career} choose={commitCareer} />
 
+          {/* 2. Training Load */}
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <strong style={{ fontSize: '0.92rem', color: 'var(--ink-secondary)' }}>훈련 강도</strong>
+              <span style={{ fontSize: '0.8rem', color: 'var(--ink-tertiary)' }}>
+                현재 피로 {career.fatigue}/100
+              </span>
+            </div>
             <div className="mode-grid loads">
               {(
                 [
@@ -1130,14 +1010,14 @@ export function GameShell() {
               ).map((p) => (
                 <button
                   key={p.id}
-                  id={`preset-${p.id}`} aria-pressed={career.trainingPreset===p.id}
+                  id={`preset-${p.id}`}
+                  aria-pressed={career.trainingPreset === p.id}
                   type="button"
                   className={`choice-card ${career.trainingPreset === p.id ? 'selected' : ''}`}
-
                   onClick={() => commitCareer(updatePreseasonConfig(career, { trainingPreset: p.id }))}
                 >
-                  <div style={{ fontWeight: 650, fontSize: '0.92rem', color: '#191f28' }}>{p.title}</div>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#191f28' }}>{p.title}</div>
+                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 6 }}>
                     <span className="badge badge-muted">{p.chip1}</span>
                     <span className={`badge ${p.chip2Cls}`}>{p.chip2}</span>
                   </div>
@@ -1146,91 +1026,110 @@ export function GameShell() {
             </div>
           </div>
 
-          <details className="more setup">
-            <summary>{career.focusStats.map(i=>statLabels[i]).join(', ')} 집중 훈련{career.roleTrainingTargetId ? '　'+getRoleById(career.roleTrainingTargetId).name+' 전환 중':' 및 역할 선택'}<ChevronDown size={16}/></summary>
-            <p>같은 능력은 한 시즌 쉬고 훈련하면 효과가 회복돼요. 역할을 바꾸려면 보통 한 시즌이 걸려요.</p>
-          <div style={{ marginBottom: 20 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 9 }}>
-              <span style={{ fontWeight: 650, fontSize: '0.85rem', color: 'var(--ink-secondary)' }}>
-                집중 육성 2개
-              </span>
-              <span style={{ fontSize: '0.8rem', color: '#256fd8', fontWeight: 700 }}>
-
-                {career.position==='GK'?'골키퍼 전용 훈련':`리그 핵심　${statLabels[league.requiredStatIndices[0]]}, ${statLabels[league.requiredStatIndices[1]]}`}
-              </span>
-            </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {statLabels.map((lbl, idx) => {
-                const active = career.focusStats.includes(idx);
-                const isLeagueReq = career.position!=='GK' && league.requiredStatIndices.includes(idx);
-                return (
-                  <button
-                    key={lbl}
-                    type="button"
-                    className={`btn btn-sm ${active ? 'btn-amber' : 'btn-secondary'}`}
-                    onClick={() => handleToggleFocus(idx)}
-                  >
-                    {isLeagueReq && <Star size={12} fill="currentColor" />}
-                    {lbl}
-                    <span className="display-num" style={{ opacity: 0.85 }}>
-                      {statValues[idx]}{(career.focusRun?.[idx]??0)>0?' ↓':''}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* 3. Role Conversion Training */}
-          <div style={{ marginBottom: 22 }}>
-            <div style={{ fontWeight: 650, fontSize: '0.85rem', color: 'var(--ink-secondary)', marginBottom: 9 }}>
-              역할 전환
-            </div>
-            <div className="mode-grid">
-              {allPosRoles.map((r) => {
-                const isCurrent = r.id === career.roleId;
-                const isTarget = r.id === career.roleTrainingTargetId;
-                const rCompat = getEffectiveCompatibility(r.id, club.tactic, career.traits);
-                return (
-                  <button
-                    key={r.id}
-                    type="button"
-                    disabled={isCurrent}
-                    className={`choice-card ${isCurrent || isTarget ? 'selected' : ''}`}
-
-                    onClick={() =>
-                      commitCareer(
-                        updatePreseasonConfig(career, {
-                          roleTrainingTargetId: isTarget ? undefined : r.id,
-                        })
-                      )
-                    }
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                      <strong style={{ fontSize: '0.88rem', color: '#191f28' }}>{r.name}</strong>
-                      <span className={`badge ${compatBadgeClass(rCompat)}`}>궁합 {rCompat}</span>
-                    </div>
-                    <div style={{ fontSize: '0.8rem', color: isTarget ? '#256fd8' : 'var(--ink-secondary)', marginTop: 6 }}>
-                      {isCurrent
-                        ? '현재 역할'
-                        : isTarget
-                          ? `전환 훈련 예약됨 (${career.roleTrainingProgress}/2)`
-                          : '이 역할로 훈련'}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          </details>
+          {/* 3. Single Primary Kickoff CTA (No Duplicate Start Buttons!) */}
           <button
             id="btn-start-first-half"
             className="btn btn-primary btn-lg btn-block"
             onClick={() => commitCareer(startSeasonFirstHalf(career))}
           >
-            {career.seasonYear} 시즌 시작
+            {career.seasonYear} 시즌 시작하기
           </button>
+
+          {/* 4. Optional Fine-Tuning (Collapsed by default for 1-second scan!) */}
+          <details className="more" style={{ marginTop: 0, paddingTop: 10, borderTop: '1px solid var(--border-subtle)' }}>
+            <summary>
+              <span>
+                세부 설정 ({career.focusStats.map((i) => statLabels[i]).join('·')}
+                {warnCount > 0 ? ` · 주의 ${warnCount}` : ''})
+              </span>
+              <ChevronDown size={16} />
+            </summary>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 12 }}>
+              {/* Coach Alerts */}
+              {career.diagnostics.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <strong style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>코치 의견</strong>
+                  {career.diagnostics.map((d, i) => (
+                    <div
+                      key={i}
+                      className={`diag-item ${d.severity === 'DANGER' ? 'danger' : d.severity === 'WARN' ? 'warn' : ''}`}
+                      style={{ padding: '10px 12px', fontSize: '0.82rem' }}
+                    >
+                      <strong>{d.title}</strong> — <span style={{ color: 'var(--ink-secondary)' }}>{d.detail}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Focus 2 Stats */}
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                  <strong style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>집중 육성 2개</strong>
+                  <span style={{ fontSize: '0.78rem', color: '#256fd8', fontWeight: 650 }}>
+                    {career.position === 'GK'
+                      ? '골키퍼 전용'
+                      : `리그 핵심: ${statLabels[league.requiredStatIndices[0]]}, ${statLabels[league.requiredStatIndices[1]]}`}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {statLabels.map((lbl, idx) => {
+                    const active = career.focusStats.includes(idx);
+                    const isLeagueReq = career.position !== 'GK' && league.requiredStatIndices.includes(idx);
+                    return (
+                      <button
+                        key={lbl}
+                        type="button"
+                        className={`btn btn-sm ${active ? 'btn-amber' : 'btn-secondary'}`}
+                        onClick={() => handleToggleFocus(idx)}
+                      >
+                        {isLeagueReq && <Star size={12} fill="currentColor" />}
+                        {lbl} {statValues[idx]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Role Conversion */}
+              <div>
+                <strong style={{ display: 'block', fontSize: '0.84rem', color: 'var(--ink-secondary)', marginBottom: 8 }}>
+                  역할 전환 ({TACTIC_INFO[club.tactic].name})
+                </strong>
+                <div className="mode-grid">
+                  {allPosRoles.map((r) => {
+                    const isCurrent = r.id === career.roleId;
+                    const isTarget = r.id === career.roleTrainingTargetId;
+                    const rCompat = getEffectiveCompatibility(r.id, club.tactic, career.traits);
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        disabled={isCurrent}
+                        className={`choice-card ${isCurrent || isTarget ? 'selected' : ''}`}
+                        style={{ padding: 12 }}
+                        onClick={() =>
+                          commitCareer(
+                            updatePreseasonConfig(career, {
+                              roleTrainingTargetId: isTarget ? undefined : r.id,
+                            })
+                          )
+                        }
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
+                          <strong style={{ fontSize: '0.84rem' }}>{r.name}</strong>
+                          <span className={`badge ${compatBadgeClass(rCompat)}`}>{rCompat}</span>
+                        </div>
+                        <div style={{ fontSize: '0.76rem', color: 'var(--ink-tertiary)', marginTop: 4 }}>
+                          {isCurrent ? '현재 역할' : isTarget ? `전환 중 (${career.roleTrainingProgress}/2)` : '전환 예약'}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </details>
         </div>
       </div>
     );
@@ -1427,7 +1326,9 @@ export function GameShell() {
         <div className="app-topbar-inner">
           <div className="brand-lockup">
             <SportIcon index={7}/>Pitch &amp; Fate
-            <span className="brand-sub">{career.mode==='CAREER'?'선수 커리어':career.seedLabel}　{DIFFICULTY_KO[career.difficulty] ?? career.difficulty}</span>
+            <span className="phase-pill" style={{ marginLeft: 4 }}>
+              {career.phase === 'SUMMER_WINDOW' && latestSeason ? latestSeason.seasonYear : career.seasonYear} · {SEASON_STEPS[stepIndex]?.label ?? '진행'}
+            </span>
           </div>
           <div className="topbar-meta">
             <button
@@ -1442,32 +1343,27 @@ export function GameShell() {
             </button>
           </div>
         </div>
+        <div className="season-progress-bar" aria-label="시즌 진행률">
+          <div className="season-progress-fill" style={{ width: `${((stepIndex + 1) / SEASON_STEPS.length) * 100}%` }} />
+        </div>
       </header>
 
-      {/* Season Progress Stepper */}
-      <div className="season-stepper-bar">
-        <div className="season-stepper-inner">
-          <div className="stepper-track" aria-label="시즌 진행 단계">
-            {SEASON_STEPS.map((st, idx) => (
-              <React.Fragment key={st.id}>
-                <span
-                  className={`stepper-node ${
-                    idx === stepIndex ? 'current' : idx < stepIndex ? 'done' : ''
-                  }`}
-                >
-
-                  {st.label}
-                </span>
-                {idx < SEASON_STEPS.length - 1 && (
-                  <span className={`stepper-line ${idx < stepIndex ? 'done' : ''}`} />
-                )}
-              </React.Fragment>
-            ))}
+      {/* Mobile Compact Player Strip */}
+      <div className="mobile-player-bar">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+          <div className="player-avatar-sm" style={{ backgroundImage: `url(${portraitUrl})` }} aria-hidden="true" />
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontWeight: 720, fontSize: '0.9rem', lineHeight: 1.2 }}>
+              {career.name} <span style={{ color: 'var(--ink-tertiary)', fontWeight: 550 }}>{career.position} · {career.age}세</span>
+            </div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--ink-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {club.name} · 피로 {career.fatigue} · 신뢰 {career.trust}
+            </div>
           </div>
-          <span className="badge badge-muted display-num" style={{ flexShrink: 0 }}>
-            {career.phase === 'SUMMER_WINDOW' && latestSeason ? `${latestSeason.seasonYear} 시즌 결산` : `${career.seasonYear} 시즌`}
-          </span>
         </div>
+        <strong className="num" style={{ fontSize: '1.15rem', color: 'var(--pitch-bright)', flexShrink: 0 }}>
+          OVR {career.ovr}
+        </strong>
       </div>
 
       {/* Retire Confirmation Banner */}
