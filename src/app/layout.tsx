@@ -3,9 +3,9 @@ import '@fontsource-variable/noto-sans-kr';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'PITCH & FATE — 축구선수 커리어 게임',
+  title: 'Pitch & Fate | 축구 감독',
   description:
-    '포지션과 역할을 고르고, 시즌마다 훈련·이적·계약 협상을 선택해 은퇴까지 커리어를 진행하는 축구선수 육성 게임.',
+    '인천 파도의 감독으로 경기 흐름을 읽고 선수를 영입해 프리미어 리그 우승에 도전하세요.',
 };
 
 export default function RootLayout({

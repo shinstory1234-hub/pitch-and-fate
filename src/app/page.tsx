@@ -1,5 +1,5 @@
-import { GameShell } from '@/components/GameShell';
+import Manager from '@/season/Manager';
 
 export default function HomePage() {
-  return <GameShell />;
+  return <Manager />;
 }

@@ -495,3 +495,70 @@ export function liveStadium(canvas:HTMLCanvasElement,team:string,away:string,def
   }
   return {draw,dispose};
 }
+
+// The manager broadcast uses one draw call per body geometry for the
+// entire squad. Static turf and stands use the same world coordinates.
+export function broadcast(canvas:HTMLCanvasElement,team:string,away:string){
+  const ctx=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'low-power'});
+  if(!ctx)throw new Error('No WebGL');
+  const renderer=new T.WebGLRenderer({canvas,context:ctx,antialias:true});
+  const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.1,180);
+  scene.background=new T.Color('#162841');
+  const dots:MatchPitchDot[]=Array.from({length:22},(_,i)=>({
+    id:String(i),kind:i===0?'PLAYER':i<11?'ALLY':'ENEMY',x:50,y:50,label:i%11===0?'GK':''
+  }));
+  dots.push({id:'ball',kind:'BALL',x:50,y:50});
+  const {ground,rigs}=stadium({kind:'pitch',wide:false,team,away,dots},true);
+  const light=new T.DirectionalLight('#fff7de',2.1);
+  light.position.set(-5,10,4);
+  scene.add(ground,light,new T.HemisphereLight('#edf4ff','#b0c0ba',1.98));
+  const groups=new Map<T.BufferGeometry,T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>[]>();
+  const models=Array.from(rigs.values());
+  models.slice(0,22).forEach(({body})=>{
+    body.traverse(part=>{
+      if(part instanceof T.Mesh){
+        if(!groups.has(part.geometry))groups.set(part.geometry,[]);
+        groups.get(part.geometry)!.push(part);part.visible=false;
+      }
+    });
+  });
+  const batches=Array.from(groups,([geometry,parts])=>{
+    const set=new T.InstancedMesh(geometry,new T.MeshLambertMaterial(),parts.length);
+    parts.forEach((mesh,i)=>set.setColorAt(i,mesh.material.color));
+    set.frustumCulled=false;
+    scene.add(set);return {parts,set};
+  });
+  let lastWidth=0;
+  function draw(f:import('@/season/motion').Shot){
+    const w=Math.min(1320,Math.round(canvas.clientWidth*Math.min(2,devicePixelRatio)));
+    if(!w)return;
+    if(lastWidth!==w){renderer.setSize(w,Math.round(w/1.55),false);lastWidth=w}
+    const sin=.74,cos=Math.sqrt(1-sin*sin);
+    cam.position.set(f.cx,80*sin,80*cos);cam.lookAt(f.cx,0,0);
+    cam.right=f.width/2;cam.left=-cam.right;cam.top=cam.right/1.55;cam.bottom=-cam.top;
+    cam.updateProjectionMatrix();
+    models.forEach(({root,body,legs,arms},i)=>{
+      const ball=i===22;
+      const a=ball?f.ball:f.bodies[i];
+      root.position.set(a.x,0,a.z);
+      root.scale.setScalar(ball?1.12:.97);
+      body.rotation.set(a.dive*.95,a.angle,0,'XYZ');
+      body.position.y=a.y+Math.abs(a.dive)*.28;
+      if(ball)body.children[0].rotation.z=-a.x*2;
+      legs.forEach((part,j)=>{
+        part.rotation.x=(j?1:-1)*a.step*.59-(j?a.kick*1.2:0);
+        arms[j].rotation.x=(j?-1:1)*a.step*.45;
+        arms[j].rotation.z=(j?1:-1)*(i%11===0?.6+Math.abs(a.dive)*.65:.18);
+      });
+      root.updateMatrixWorld(true);
+    });
+    for(const {parts,set} of batches){
+      parts.forEach((mesh,i)=>set.setMatrixAt(i,mesh.matrixWorld));set.instanceMatrix.needsUpdate=true;
+    }
+    renderer.render(scene,cam);
+  }
+  function dispose(){
+    release(scene);renderer.dispose();if(!ctx?.isContextLost())renderer.forceContextLoss();
+  }
+  return {draw,dispose};
+}
