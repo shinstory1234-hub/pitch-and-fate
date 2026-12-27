@@ -94,8 +94,8 @@ export interface League {
   id: string;
   name: string;
   country: string;
-  tier: 1 | 2 | 3 | 4; // 1 = top 5 European, 2 = strong Euro / K1, 3 = Euro 2nd / K2, 4 = Semi-pro / 3rd
-  reputation: number; // 30..98
+  tier: 1 | 2 | 3 | 4 | 5; // 1 = top 5 European, 2 = strong Euro, 3 = K1/Eng 2nd, 4 = K2, 5 = High School Youth
+  reputation: number; // 20..98
   styleLabel: string;
   requiredStatIndices: [number, number];
   cutlineThreshold: number; // stat floor below which penalty triggers
@@ -110,12 +110,13 @@ export interface Club {
   leagueId: string;
   primaryColor: string;
   secondaryColor: string;
-  reputation: number; // 35..98
+  reputation: number; // 20..98
   tactic: TacticalStyle;
   managerName: string;
   avgOvr: number; // expected starter OVR
   financeTier: 1 | 2 | 3 | 4 | 5;
   continentalCup: 'NONE' | 'ASIAN' | 'EUROPA' | 'CHAMPIONS';
+  youthFocus?: boolean;
 }
 
 export interface Contract {
@@ -238,6 +239,52 @@ export interface ClutchMatch {
   completed: boolean;
 }
 
+export type GrowthArchetype =
+  | 'EARLY_PRODIGY'
+  | 'LATE_BLOOMER'
+  | 'BIG_GAME_MONSTER'
+  | 'TRAINING_GRINDER'
+  | 'GLASS_WUNDERKIND'
+  | 'MENTOR_SYNERGY';
+
+export type RareEventId =
+  | 'MENTOR_BIG_CLUB_CALL'
+  | 'RIVAL_FINAL_SHOWDOWN'
+  | 'INJURY_REBIRTH_ROLE'
+  | 'HOMECLUB_RESCUE'
+  | 'GOAT_DEBATE'
+  | 'WC_PK_REDEMPTION'
+  | 'HIGH_SCHOOL_CLASSMATE_COACH'
+  | 'ONE_LAST_WORLD_CUP';
+
+export interface LivingRival {
+  name: string;
+  clubId: string;
+  ovr: number;
+  peakOvr: number;
+  statusNote: string;
+  injured?: boolean;
+  ballonDors: number;
+  goals: number;
+}
+
+export interface MentorManager {
+  name: string;
+  originClubId: string;
+  currentClubId: string;
+  movedToBigClub?: boolean;
+}
+
+export interface NationalTeamState {
+  caps: number;
+  goals: number;
+  calledUp: boolean;
+  worldCups: number;
+  worldCupWon: boolean;
+  pkTrauma?: boolean;
+  lastNote?: string;
+}
+
 export interface CrisisOption {
   id: string;
   label: string;
@@ -247,7 +294,8 @@ export interface CrisisOption {
 
 export interface CrisisEvent {
   id: string;
-  category: 'MANAGER' | 'FINANCE' | 'MENTAL' | 'MENTOR' | 'MEDIA' | 'INJURY' | 'NATIONAL';
+  category: 'MANAGER' | 'FINANCE' | 'MENTAL' | 'MENTOR' | 'MEDIA' | 'INJURY' | 'NATIONAL' | 'RARE';
+  rareEventId?: RareEventId;
   title: string;
   description: string;
   options: CrisisOption[];
@@ -256,6 +304,7 @@ export interface CrisisEvent {
     newManager?: string;
     traitOffer?: TraitId;
     wageCutRatio?: number;
+    targetClubId?: string;
   };
 }
 
@@ -271,6 +320,10 @@ export interface TransferOffer {
   blockedByClub: boolean;
   blockReason?: string;
   compatGrade: CompatibilityGrade;
+  dilemmaTitle?: string;
+  dilemmaDetail?: string;
+  isMentorCall?: boolean;
+  hasRivalInClub?: boolean;
 }
 
 export interface NegotiationState {
@@ -342,6 +395,11 @@ export interface SeasonRecord {
   headline?: string;
   statsDelta?: [number, number, number, number, number, number];
   fanComments?: FanComment[];
+  marketValue?: number;
+  marketValueDelta?: number;
+  rivalSummary?: string;
+  nationalNote?: string;
+  discoveryBanner?: string;
 }
 
 export interface CoachDiagnostic {
@@ -414,6 +472,19 @@ export interface CareerState {
   seasonStatsStart?: Stats;
   midseasonHeadline?: string;
   midseasonComments?: FanComment[];
+  // Living World & Hidden Talent Systems
+  growthArchetype?: GrowthArchetype;
+  archetypeDiscovered?: boolean;
+  archetypeBurstUsed?: boolean;
+  marketValue?: number;
+  rival?: LivingRival;
+  mentor?: MentorManager;
+  firstProClubId?: string;
+  nationalTeam?: NationalTeamState;
+  triggeredRareEvents?: RareEventId[];
+  injuryHistoryCount?: number;
+  retirePostponed?: boolean;
+  pendingDiscoveryBanner?: string;
   id: string;
   seed: number;
   seedLabel: string;

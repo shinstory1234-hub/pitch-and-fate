@@ -533,14 +533,26 @@ export const TRAITS: Record<TraitId, TraitDef> = {
   },
 };
 
-// 100% Copyright-Free Original Leagues
+// City-Based Semi-Real Leagues (Copyright-Safe & Instantly Recognizable)
 export const LEAGUES: Record<string, League> = {
+  kr_youth: {
+    id: 'kr_youth',
+    name: '전국 고교 리그',
+    country: '대한민국',
+    tier: 5,
+    reputation: 22,
+    styleLabel: '유망주 등용문',
+    requiredStatIndices: [0, 5],
+    cutlineThreshold: 32,
+    cutlinePenaltyDesc: '기본 체력·스피드 부족으로 고교 무대에서도 고전',
+    wageMultiplier: 0,
+  },
   kr_d2: {
     id: 'kr_d2',
-    name: '코리아 디비전 2',
+    name: 'K리그 2부',
     country: '대한민국',
     tier: 4,
-    reputation: 42,
+    reputation: 44,
     styleLabel: '활동량·투지',
     requiredStatIndices: [5, 0],
     cutlineThreshold: 40,
@@ -549,43 +561,43 @@ export const LEAGUES: Record<string, League> = {
   },
   kr_d1: {
     id: 'kr_d1',
-    name: '코리아 디비전 1',
+    name: 'K리그 1부',
     country: '대한민국',
     tier: 3,
-    reputation: 60,
+    reputation: 62,
     styleLabel: '조직·전환',
     requiredStatIndices: [0, 2],
     cutlineThreshold: 54,
     cutlinePenaltyDesc: '빠른 공수 전환 템포에 적응 지연',
-    wageMultiplier: 1.7,
+    wageMultiplier: 1.8,
   },
   eu_championship: {
     id: 'eu_championship',
-    name: '브리튼 2부 챔피언십',
+    name: '잉글랜드 2부',
     country: '잉글랜드',
     tier: 3,
-    reputation: 66,
+    reputation: 67,
     styleLabel: '고강도 피지컬',
     requiredStatIndices: [5, 0],
     cutlineThreshold: 60,
     cutlinePenaltyDesc: '주 2회 빡빡한 일정과 거친 태클에 부상 위험 급증',
-    wageMultiplier: 3.4,
+    wageMultiplier: 3.5,
   },
   eu_ere: {
     id: 'eu_ere',
-    name: '베네룩스·이베리아 챌린지',
+    name: '네덜란드·포르투갈 1부',
     country: '유럽 중견',
     tier: 2,
-    reputation: 75,
-    styleLabel: '기술·육성',
+    reputation: 76,
+    styleLabel: '기술·유망주 육성',
     requiredStatIndices: [3, 2],
     cutlineThreshold: 64,
     cutlinePenaltyDesc: '기술적 압박 속에서 볼 키핑 미숙 노출',
-    wageMultiplier: 4.8,
+    wageMultiplier: 5.0,
   },
   fr_gallia: {
     id: 'fr_gallia',
-    name: '갈리아 리그 1',
+    name: '프랑스 1부',
     country: '프랑스',
     tier: 1,
     reputation: 84,
@@ -597,7 +609,7 @@ export const LEAGUES: Record<string, League> = {
   },
   de_liga: {
     id: 'de_liga',
-    name: '도이치 1.리가',
+    name: '독일 1부',
     country: '독일',
     tier: 1,
     reputation: 88,
@@ -609,7 +621,7 @@ export const LEAGUES: Record<string, League> = {
   },
   it_calcio: {
     id: 'it_calcio',
-    name: '칼초 세리에 A',
+    name: '이탈리아 1부',
     country: '이탈리아',
     tier: 1,
     reputation: 89,
@@ -621,7 +633,7 @@ export const LEAGUES: Record<string, League> = {
   },
   es_primera: {
     id: 'es_primera',
-    name: '이베리아 프리메라',
+    name: '스페인 1부',
     country: '스페인',
     tier: 1,
     reputation: 94,
@@ -629,11 +641,11 @@ export const LEAGUES: Record<string, League> = {
     requiredStatIndices: [2, 3],
     cutlineThreshold: 74,
     cutlinePenaltyDesc: '정교한 패스 템포 미달로 턴오버 증가',
-    wageMultiplier: 13.0,
+    wageMultiplier: 13.5,
   },
   en_prime: {
     id: 'en_prime',
-    name: '브리튼 프라임 리그',
+    name: '잉글랜드 1부',
     country: '잉글랜드',
     tier: 1,
     reputation: 97,
@@ -641,72 +653,77 @@ export const LEAGUES: Record<string, League> = {
     requiredStatIndices: [5, 0],
     cutlineThreshold: 75,
     cutlinePenaltyDesc: '세계 최고 강도의 몸싸움과 압박에 부상·평점 이중 타격',
-    wageMultiplier: 16.0,
+    wageMultiplier: 16.5,
   },
 };
 
-// 100% Original Copyright-Free Clubs
+// City-Based Semi-Real Clubs (Copyright-Safe & Instantly Evocative)
 export const INITIAL_CLUBS: Club[] = [
-  // Korea D2 (Tier 4)
-  { id: 'kr_busan_m', name: '부산 마린스', shortName: 'BSM', leagueId: 'kr_d2', primaryColor: '#1B4D7E', secondaryColor: '#E5EEF6', reputation: 40, tactic: 'COUNTER', managerName: '강태훈', avgOvr: 53, financeTier: 1, continentalCup: 'NONE' },
-  { id: 'kr_chungnam', name: '아산 웨이브', shortName: 'ASW', leagueId: 'kr_d2', primaryColor: '#226655', secondaryColor: '#E7F4F0', reputation: 39, tactic: 'DIRECT_LONG', managerName: '박철수', avgOvr: 52, financeTier: 1, continentalCup: 'NONE' },
-  { id: 'kr_seongnam_c', name: '분당 그리폰즈', shortName: 'BDG', leagueId: 'kr_d2', primaryColor: '#2B2F3A', secondaryColor: '#E8E9EC', reputation: 43, tactic: 'WING_CROSS', managerName: '이진우', avgOvr: 55, financeTier: 1, continentalCup: 'NONE' },
-  { id: 'kr_bucheon_f', name: '부천 레드폭스', shortName: 'BRF', leagueId: 'kr_d2', primaryColor: '#9E2A2B', secondaryColor: '#F8E7E7', reputation: 41, tactic: 'GEGENPRESS', managerName: '최성민', avgOvr: 54, financeTier: 1, continentalCup: 'NONE' },
+  // High School Youth (Tier 5)
+  { id: 'kr_hs_seoul', name: '서울 중앙고', shortName: 'JAG', leagueId: 'kr_youth', primaryColor: '#1E40AF', secondaryColor: '#EFF6FF', reputation: 24, tactic: 'FLUID_TRANSITION', managerName: '한상호', avgOvr: 44, financeTier: 1, continentalCup: 'NONE', youthFocus: true },
+  { id: 'kr_hs_suwon', name: '수원 매탄유스', shortName: 'MTU', leagueId: 'kr_youth', primaryColor: '#1D4ED8', secondaryColor: '#DBEAFE', reputation: 26, tactic: 'POSSESSION', managerName: '최진철', avgOvr: 45, financeTier: 1, continentalCup: 'NONE', youthFocus: true },
+  { id: 'kr_hs_pohang', name: '포항 스틸유스', shortName: 'PSU', leagueId: 'kr_youth', primaryColor: '#881337', secondaryColor: '#FFF1F2', reputation: 25, tactic: 'GEGENPRESS', managerName: '박태하', avgOvr: 45, financeTier: 1, continentalCup: 'NONE', youthFocus: true },
 
-  // Korea D1 (Tier 3)
-  { id: 'kr_seoul_m', name: '서울 메트로 FC', shortName: 'SMF', leagueId: 'kr_d1', primaryColor: '#9B1D26', secondaryColor: '#1E1E1E', reputation: 63, tactic: 'POSSESSION', managerName: '김도현', avgOvr: 64, financeTier: 2, continentalCup: 'ASIAN' },
-  { id: 'kr_ulsan_t', name: '울산 타이거즈', shortName: 'ULT', leagueId: 'kr_d1', primaryColor: '#154384', secondaryColor: '#E6B422', reputation: 66, tactic: 'FLUID_TRANSITION', managerName: '정우성', avgOvr: 66, financeTier: 2, continentalCup: 'ASIAN' },
-  { id: 'kr_pohang_f', name: '포항 포지', shortName: 'PHF', leagueId: 'kr_d1', primaryColor: '#7A1623', secondaryColor: '#242424', reputation: 62, tactic: 'GEGENPRESS', managerName: '서민재', avgOvr: 63, financeTier: 2, continentalCup: 'ASIAN' },
-  { id: 'kr_gwangju_p', name: '광주 피닉스', shortName: 'GWP', leagueId: 'kr_d1', primaryColor: '#C47D12', secondaryColor: '#3B2108', reputation: 58, tactic: 'POSSESSION', managerName: '윤정환', avgOvr: 61, financeTier: 1, continentalCup: 'NONE' },
-  { id: 'kr_incheon_h', name: '인천 하버', shortName: 'ICH', leagueId: 'kr_d1', primaryColor: '#1D4E89', secondaryColor: '#161B22', reputation: 57, tactic: 'COUNTER', managerName: '조영광', avgOvr: 60, financeTier: 1, continentalCup: 'NONE' },
+  // K League 2 (Tier 4)
+  { id: 'kr_busan_m', name: '부산 아이파크스', shortName: 'BSN', leagueId: 'kr_d2', primaryColor: '#1B4D7E', secondaryColor: '#E5EEF6', reputation: 42, tactic: 'COUNTER', managerName: '강태훈', avgOvr: 53, financeTier: 1, continentalCup: 'NONE' },
+  { id: 'kr_chungnam', name: '아산 블루스', shortName: 'ASN', leagueId: 'kr_d2', primaryColor: '#226655', secondaryColor: '#E7F4F0', reputation: 40, tactic: 'DIRECT_LONG', managerName: '박철수', avgOvr: 52, financeTier: 1, continentalCup: 'NONE' },
+  { id: 'kr_seongnam_c', name: '성남 블랙스', shortName: 'SNM', leagueId: 'kr_d2', primaryColor: '#2B2F3A', secondaryColor: '#E8E9EC', reputation: 44, tactic: 'WING_CROSS', managerName: '이진우', avgOvr: 55, financeTier: 1, continentalCup: 'NONE', youthFocus: true },
+  { id: 'kr_bucheon_f', name: '부천 레드', shortName: 'BCN', leagueId: 'kr_d2', primaryColor: '#9E2A2B', secondaryColor: '#F8E7E7', reputation: 42, tactic: 'GEGENPRESS', managerName: '최성민', avgOvr: 54, financeTier: 1, continentalCup: 'NONE' },
 
-  // Britain 2nd Championship (Tier 3)
-  { id: 'uk_leeds_w', name: '요크셔 화이트', shortName: 'YKW', leagueId: 'eu_championship', primaryColor: '#2C4270', secondaryColor: '#F3D04B', reputation: 68, tactic: 'GEGENPRESS', managerName: '마커스 베넷', avgOvr: 68, financeTier: 2, continentalCup: 'NONE' },
-  { id: 'uk_bristol_r', name: '브리스톨 로빈스', shortName: 'BSR', leagueId: 'eu_championship', primaryColor: '#A62639', secondaryColor: '#F4F1EA', reputation: 64, tactic: 'DIRECT_LONG', managerName: '폴 헨더슨', avgOvr: 65, financeTier: 2, continentalCup: 'NONE' },
-  { id: 'uk_norwich_c', name: '노퍽 옐로우스', shortName: 'NFY', leagueId: 'eu_championship', primaryColor: '#1E6B45', secondaryColor: '#E5B82A', reputation: 65, tactic: 'POSSESSION', managerName: '올리버 그랜트', avgOvr: 66, financeTier: 2, continentalCup: 'NONE' },
-  { id: 'uk_coventry_s', name: '미들랜드 스카이', shortName: 'MLS', leagueId: 'eu_championship', primaryColor: '#2E77A8', secondaryColor: '#EAF3F8', reputation: 63, tactic: 'WING_CROSS', managerName: '개러스 도일', avgOvr: 64, financeTier: 2, continentalCup: 'NONE' },
+  // K League 1 (Tier 3)
+  { id: 'kr_seoul_m', name: '서울 캐피탈 FC', shortName: 'SEO', leagueId: 'kr_d1', primaryColor: '#9B1D26', secondaryColor: '#1E1E1E', reputation: 64, tactic: 'POSSESSION', managerName: '김도현', avgOvr: 64, financeTier: 2, continentalCup: 'ASIAN' },
+  { id: 'kr_ulsan_t', name: '울산 호랑이', shortName: 'ULS', leagueId: 'kr_d1', primaryColor: '#154384', secondaryColor: '#E6B422', reputation: 68, tactic: 'FLUID_TRANSITION', managerName: '정우성', avgOvr: 66, financeTier: 2, continentalCup: 'ASIAN' },
+  { id: 'kr_pohang_f', name: '포항 스틸러스', shortName: 'POH', leagueId: 'kr_d1', primaryColor: '#7A1623', secondaryColor: '#242424', reputation: 63, tactic: 'GEGENPRESS', managerName: '서민재', avgOvr: 63, financeTier: 2, continentalCup: 'ASIAN', youthFocus: true },
+  { id: 'kr_gwangju_p', name: '광주 골드', shortName: 'GWJ', leagueId: 'kr_d1', primaryColor: '#C47D12', secondaryColor: '#3B2108', reputation: 59, tactic: 'POSSESSION', managerName: '윤정환', avgOvr: 61, financeTier: 1, continentalCup: 'NONE', youthFocus: true },
+  { id: 'kr_incheon_h', name: '인천 유나이티드 FC', shortName: 'INC', leagueId: 'kr_d1', primaryColor: '#1D4E89', secondaryColor: '#161B22', reputation: 58, tactic: 'COUNTER', managerName: '조영광', avgOvr: 60, financeTier: 1, continentalCup: 'NONE' },
 
-  // Benelux / Iberia Challenge (Tier 2)
-  { id: 'nl_amsterdam', name: '암스테르담 랜드', shortName: 'AML', leagueId: 'eu_ere', primaryColor: '#B52028', secondaryColor: '#FAF9F6', reputation: 79, tactic: 'POSSESSION', managerName: '헨드릭 반더벤', avgOvr: 75, financeTier: 3, continentalCup: 'EUROPA' },
-  { id: 'nl_eindhoven', name: '브라반트 램프스', shortName: 'BRL', leagueId: 'eu_ere', primaryColor: '#A91D22', secondaryColor: '#222222', reputation: 77, tactic: 'FLUID_TRANSITION', managerName: '피터 드용', avgOvr: 74, financeTier: 3, continentalCup: 'EUROPA' },
-  { id: 'pt_lisbon_e', name: '리스본 아길라', shortName: 'LSA', leagueId: 'eu_ere', primaryColor: '#B81D24', secondaryColor: '#F8F5EE', reputation: 80, tactic: 'GEGENPRESS', managerName: '루이스 알메이다', avgOvr: 76, financeTier: 3, continentalCup: 'CHAMPIONS' },
-  { id: 'pt_porto_d', name: '포르투 드래곤즈', shortName: 'PTD', leagueId: 'eu_ere', primaryColor: '#16468C', secondaryColor: '#F4F7FC', reputation: 79, tactic: 'COUNTER', managerName: '디오구 멘데스', avgOvr: 76, financeTier: 3, continentalCup: 'EUROPA' },
-  { id: 'be_bruges', name: '플랑드르 벨', shortName: 'FLB', leagueId: 'eu_ere', primaryColor: '#1E3A6D', secondaryColor: '#111111', reputation: 73, tactic: 'WING_CROSS', managerName: '얀 베르통', avgOvr: 72, financeTier: 2, continentalCup: 'EUROPA' },
+  // England 2nd (Tier 3)
+  { id: 'uk_leeds_w', name: '리즈 화이트', shortName: 'LDS', leagueId: 'eu_championship', primaryColor: '#2C4270', secondaryColor: '#F3D04B', reputation: 69, tactic: 'GEGENPRESS', managerName: '마커스 베넷', avgOvr: 68, financeTier: 2, continentalCup: 'NONE' },
+  { id: 'uk_bristol_r', name: '브리스톨 시티즌', shortName: 'BRS', leagueId: 'eu_championship', primaryColor: '#A62639', secondaryColor: '#F4F1EA', reputation: 64, tactic: 'DIRECT_LONG', managerName: '폴 헨더슨', avgOvr: 65, financeTier: 2, continentalCup: 'NONE' },
+  { id: 'uk_norwich_c', name: '노리치 옐로', shortName: 'NOR', leagueId: 'eu_championship', primaryColor: '#1E6B45', secondaryColor: '#E5B82A', reputation: 66, tactic: 'POSSESSION', managerName: '올리버 그랜트', avgOvr: 66, financeTier: 2, continentalCup: 'NONE', youthFocus: true },
+  { id: 'uk_coventry_s', name: '코번트리 스카이', shortName: 'COV', leagueId: 'eu_championship', primaryColor: '#2E77A8', secondaryColor: '#EAF3F8', reputation: 63, tactic: 'WING_CROSS', managerName: '개러스 도일', avgOvr: 64, financeTier: 2, continentalCup: 'NONE' },
 
-  // Gallia Ligue 1 (Tier 1)
-  { id: 'fr_paris', name: '파리 에투알', shortName: 'PRE', leagueId: 'fr_gallia', primaryColor: '#13294B', secondaryColor: '#C82333', reputation: 92, tactic: 'POSSESSION', managerName: '로랑 뒤퐁', avgOvr: 86, financeTier: 5, continentalCup: 'CHAMPIONS' },
-  { id: 'fr_monaco', name: '리비에라 로얄', shortName: 'RVR', leagueId: 'fr_gallia', primaryColor: '#B91C2E', secondaryColor: '#F8F7F2', reputation: 82, tactic: 'FLUID_TRANSITION', managerName: '앙투안 모로', avgOvr: 79, financeTier: 3, continentalCup: 'EUROPA' },
-  { id: 'fr_lille', name: '노르 독스', shortName: 'NRD', leagueId: 'fr_gallia', primaryColor: '#A61C2B', secondaryColor: '#1D3354', reputation: 80, tactic: 'COUNTER', managerName: '세바스티앙 르루', avgOvr: 77, financeTier: 3, continentalCup: 'EUROPA' },
-  { id: 'fr_lyon', name: '론 리옹', shortName: 'RHL', leagueId: 'fr_gallia', primaryColor: '#1D428A', secondaryColor: '#C8102E', reputation: 81, tactic: 'WING_CROSS', managerName: '마티외 베르나르', avgOvr: 78, financeTier: 3, continentalCup: 'NONE' },
+  // Netherlands / Portugal 1st (Tier 2 — Talent Factories)
+  { id: 'nl_amsterdam', name: '암스테르담 유스', shortName: 'AMS', leagueId: 'eu_ere', primaryColor: '#B52028', secondaryColor: '#FAF9F6', reputation: 80, tactic: 'POSSESSION', managerName: '헨드릭 반더벤', avgOvr: 75, financeTier: 3, continentalCup: 'EUROPA', youthFocus: true },
+  { id: 'nl_eindhoven', name: '에인트호번 레드', shortName: 'EIN', leagueId: 'eu_ere', primaryColor: '#A91D22', secondaryColor: '#222222', reputation: 78, tactic: 'FLUID_TRANSITION', managerName: '피터 드용', avgOvr: 74, financeTier: 3, continentalCup: 'EUROPA', youthFocus: true },
+  { id: 'pt_lisbon_e', name: '리스본 이글스', shortName: 'LIS', leagueId: 'eu_ere', primaryColor: '#B81D24', secondaryColor: '#F8F5EE', reputation: 81, tactic: 'GEGENPRESS', managerName: '루이스 알메이다', avgOvr: 76, financeTier: 3, continentalCup: 'CHAMPIONS', youthFocus: true },
+  { id: 'pt_porto_d', name: '포르투 블루', shortName: 'POR', leagueId: 'eu_ere', primaryColor: '#16468C', secondaryColor: '#F4F7FC', reputation: 80, tactic: 'COUNTER', managerName: '디오구 멘데스', avgOvr: 76, financeTier: 3, continentalCup: 'EUROPA', youthFocus: true },
+  { id: 'be_bruges', name: '브뤼헤 블루블랙', shortName: 'BRU', leagueId: 'eu_ere', primaryColor: '#1E3A6D', secondaryColor: '#111111', reputation: 74, tactic: 'WING_CROSS', managerName: '얀 베르통', avgOvr: 72, financeTier: 2, continentalCup: 'EUROPA', youthFocus: true },
 
-  // Deutsch 1.Liga (Tier 1)
-  { id: 'de_munich', name: '바바리아 로트', shortName: 'BVR', leagueId: 'de_liga', primaryColor: '#B5172C', secondaryColor: '#F6F4EE', reputation: 95, tactic: 'GEGENPRESS', managerName: '율리안 크라우스', avgOvr: 88, financeTier: 5, continentalCup: 'CHAMPIONS' },
-  { id: 'de_dortmund', name: '루르 겔브', shortName: 'RRG', leagueId: 'de_liga', primaryColor: '#B88900', secondaryColor: '#1A1A1A', reputation: 88, tactic: 'FLUID_TRANSITION', managerName: '니클라스 슈미트', avgOvr: 83, financeTier: 4, continentalCup: 'CHAMPIONS' },
-  { id: 'de_leverkusen', name: '라인 바이', shortName: 'RNB', leagueId: 'de_liga', primaryColor: '#991B1B', secondaryColor: '#141414', reputation: 87, tactic: 'POSSESSION', managerName: '하비에르 솔라', avgOvr: 83, financeTier: 4, continentalCup: 'CHAMPIONS' },
-  { id: 'de_frankfurt', name: '마인 이글스', shortName: 'MNE', leagueId: 'de_liga', primaryColor: '#232323', secondaryColor: '#B8292F', reputation: 82, tactic: 'COUNTER', managerName: '토비아스 바그너', avgOvr: 79, financeTier: 3, continentalCup: 'EUROPA' },
+  // France 1st (Tier 1)
+  { id: 'fr_paris', name: '파리 생클루', shortName: 'PAR', leagueId: 'fr_gallia', primaryColor: '#13294B', secondaryColor: '#C82333', reputation: 93, tactic: 'POSSESSION', managerName: '로랑 뒤퐁', avgOvr: 86, financeTier: 5, continentalCup: 'CHAMPIONS' },
+  { id: 'fr_monaco', name: '모나코 로열', shortName: 'MON', leagueId: 'fr_gallia', primaryColor: '#B91C2E', secondaryColor: '#F8F7F2', reputation: 82, tactic: 'FLUID_TRANSITION', managerName: '앙투안 모로', avgOvr: 79, financeTier: 3, continentalCup: 'EUROPA', youthFocus: true },
+  { id: 'fr_lille', name: '릴 도그스', shortName: 'LIL', leagueId: 'fr_gallia', primaryColor: '#A61C2B', secondaryColor: '#1D3354', reputation: 80, tactic: 'COUNTER', managerName: '세바스티앙 르루', avgOvr: 77, financeTier: 3, continentalCup: 'EUROPA', youthFocus: true },
+  { id: 'fr_lyon', name: '리옹 올랭피크', shortName: 'LYO', leagueId: 'fr_gallia', primaryColor: '#1D428A', secondaryColor: '#C8102E', reputation: 81, tactic: 'WING_CROSS', managerName: '마티외 베르나르', avgOvr: 78, financeTier: 3, continentalCup: 'NONE' },
 
-  // Calcio Serie A (Tier 1)
-  { id: 'it_milan_blue', name: '밀라노 아추로', shortName: 'MLA', leagueId: 'it_calcio', primaryColor: '#134074', secondaryColor: '#111111', reputation: 92, tactic: 'WING_CROSS', managerName: '시모네 발렌티', avgOvr: 86, financeTier: 4, continentalCup: 'CHAMPIONS' },
-  { id: 'it_milan_red', name: '밀라노 로소', shortName: 'MLR', leagueId: 'it_calcio', primaryColor: '#A61C28', secondaryColor: '#171717', reputation: 89, tactic: 'FLUID_TRANSITION', managerName: '마르코 로시', avgOvr: 84, financeTier: 4, continentalCup: 'CHAMPIONS' },
-  { id: 'it_turin', name: '토리노 비안코', shortName: 'TRB', leagueId: 'it_calcio', primaryColor: '#1F2421', secondaryColor: '#F5F3EC', reputation: 88, tactic: 'COUNTER', managerName: '안드레아 콘티', avgOvr: 83, financeTier: 4, continentalCup: 'EUROPA' },
-  { id: 'it_naples', name: '베수비오 아주리', shortName: 'VSA', leagueId: 'it_calcio', primaryColor: '#1C6EA4', secondaryColor: '#F2F8FC', reputation: 86, tactic: 'POSSESSION', managerName: '로렌초 모레티', avgOvr: 82, financeTier: 3, continentalCup: 'EUROPA' },
-  { id: 'it_bergamo', name: '베르가모 아탈라', shortName: 'BGA', leagueId: 'it_calcio', primaryColor: '#1A3A6E', secondaryColor: '#1C1C1C', reputation: 84, tactic: 'GEGENPRESS', managerName: '잔루카 페리', avgOvr: 80, financeTier: 3, continentalCup: 'EUROPA' },
+  // Germany 1st (Tier 1)
+  { id: 'de_munich', name: '뮌헨 레드', shortName: 'MUN', leagueId: 'de_liga', primaryColor: '#B5172C', secondaryColor: '#F6F4EE', reputation: 95, tactic: 'GEGENPRESS', managerName: '율리안 크라우스', avgOvr: 88, financeTier: 5, continentalCup: 'CHAMPIONS' },
+  { id: 'de_dortmund', name: '도르트문트 옐로', shortName: 'DOR', leagueId: 'de_liga', primaryColor: '#B88900', secondaryColor: '#1A1A1A', reputation: 89, tactic: 'FLUID_TRANSITION', managerName: '니클라스 슈미트', avgOvr: 83, financeTier: 4, continentalCup: 'CHAMPIONS', youthFocus: true },
+  { id: 'de_leverkusen', name: '레버쿠젠 블랙레드', shortName: 'LEV', leagueId: 'de_liga', primaryColor: '#991B1B', secondaryColor: '#141414', reputation: 87, tactic: 'POSSESSION', managerName: '하비에르 솔라', avgOvr: 83, financeTier: 4, continentalCup: 'CHAMPIONS' },
+  { id: 'de_frankfurt', name: '프랑크푸르트 이글스', shortName: 'FRA', leagueId: 'de_liga', primaryColor: '#232323', secondaryColor: '#B8292F', reputation: 82, tactic: 'COUNTER', managerName: '토비아스 바그너', avgOvr: 79, financeTier: 3, continentalCup: 'EUROPA', youthFocus: true },
 
-  // Iberia Primera (Tier 1)
-  { id: 'es_madrid_r', name: '마드리드 로얄', shortName: 'MDR', leagueId: 'es_primera', primaryColor: '#2B3A67', secondaryColor: '#C59B27', reputation: 98, tactic: 'FLUID_TRANSITION', managerName: '카를로스 안첼', avgOvr: 90, financeTier: 5, continentalCup: 'CHAMPIONS' },
-  { id: 'es_catalonia', name: '카탈루냐 블라우', shortName: 'CTB', leagueId: 'es_primera', primaryColor: '#173F7A', secondaryColor: '#A51C30', reputation: 96, tactic: 'POSSESSION', managerName: '미겔 에르난데스', avgOvr: 88, financeTier: 5, continentalCup: 'CHAMPIONS' },
-  { id: 'es_atleti', name: '마드리드 로히블랑코', shortName: 'MRB', leagueId: 'es_primera', primaryColor: '#B5202A', secondaryColor: '#1C355E', reputation: 90, tactic: 'COUNTER', managerName: '디에고 로메로', avgOvr: 85, financeTier: 4, continentalCup: 'CHAMPIONS' },
-  { id: 'es_basque', name: '빌바오 바스크', shortName: 'BLB', leagueId: 'es_primera', primaryColor: '#AE1F24', secondaryColor: '#1E1E1E', reputation: 83, tactic: 'DIRECT_LONG', managerName: '이냐키 살라자르', avgOvr: 80, financeTier: 3, continentalCup: 'EUROPA' },
-  { id: 'es_sevilla', name: '안달루시아 델타', shortName: 'AND', leagueId: 'es_primera', primaryColor: '#A31B24', secondaryColor: '#F7F5EF', reputation: 81, tactic: 'WING_CROSS', managerName: '알바로 나바로', avgOvr: 78, financeTier: 3, continentalCup: 'NONE' },
+  // Italy 1st (Tier 1)
+  { id: 'it_milan_blue', name: '밀라노 블루', shortName: 'MIB', leagueId: 'it_calcio', primaryColor: '#134074', secondaryColor: '#111111', reputation: 92, tactic: 'WING_CROSS', managerName: '시모네 발렌티', avgOvr: 86, financeTier: 4, continentalCup: 'CHAMPIONS' },
+  { id: 'it_milan_red', name: '밀라노 레드', shortName: 'MIR', leagueId: 'it_calcio', primaryColor: '#A61C28', secondaryColor: '#171717', reputation: 89, tactic: 'FLUID_TRANSITION', managerName: '마르코 로시', avgOvr: 84, financeTier: 4, continentalCup: 'CHAMPIONS' },
+  { id: 'it_turin', name: '토리노 화이트', shortName: 'TUR', leagueId: 'it_calcio', primaryColor: '#1F2421', secondaryColor: '#F5F3EC', reputation: 88, tactic: 'COUNTER', managerName: '안드레아 콘티', avgOvr: 83, financeTier: 4, continentalCup: 'EUROPA' },
+  { id: 'it_naples', name: '나폴리 스카이', shortName: 'NAP', leagueId: 'it_calcio', primaryColor: '#1C6EA4', secondaryColor: '#F2F8FC', reputation: 86, tactic: 'POSSESSION', managerName: '로렌초 모레티', avgOvr: 82, financeTier: 3, continentalCup: 'EUROPA' },
+  { id: 'it_bergamo', name: '베르가모 블루', shortName: 'BER', leagueId: 'it_calcio', primaryColor: '#1A3A6E', secondaryColor: '#1C1C1C', reputation: 84, tactic: 'GEGENPRESS', managerName: '잔루카 페리', avgOvr: 80, financeTier: 3, continentalCup: 'EUROPA', youthFocus: true },
 
-  // Britain Prime League (Tier 1)
-  { id: 'en_man_sky', name: '맨체스터 시티즌', shortName: 'MNC', leagueId: 'en_prime', primaryColor: '#2E7DAF', secondaryColor: '#EBF4FA', reputation: 97, tactic: 'POSSESSION', managerName: '페드로 과르디', avgOvr: 90, financeTier: 5, continentalCup: 'CHAMPIONS' },
+  // Spain 1st (Tier 1)
+  { id: 'es_madrid_r', name: '마드리드 로열', shortName: 'RMD', leagueId: 'es_primera', primaryColor: '#2B3A67', secondaryColor: '#C59B27', reputation: 98, tactic: 'FLUID_TRANSITION', managerName: '카를로스 안첼', avgOvr: 90, financeTier: 5, continentalCup: 'CHAMPIONS' },
+  { id: 'es_catalonia', name: '바르셀로나 블라우', shortName: 'BAR', leagueId: 'es_primera', primaryColor: '#173F7A', secondaryColor: '#A51C30', reputation: 96, tactic: 'POSSESSION', managerName: '미겔 에르난데스', avgOvr: 88, financeTier: 5, continentalCup: 'CHAMPIONS', youthFocus: true },
+  { id: 'es_atleti', name: '마드리드 아틀레티', shortName: 'ATM', leagueId: 'es_primera', primaryColor: '#B5202A', secondaryColor: '#1C355E', reputation: 90, tactic: 'COUNTER', managerName: '디에고 로메로', avgOvr: 85, financeTier: 4, continentalCup: 'CHAMPIONS' },
+  { id: 'es_basque', name: '빌바오 레드', shortName: 'BIL', leagueId: 'es_primera', primaryColor: '#AE1F24', secondaryColor: '#1E1E1E', reputation: 83, tactic: 'DIRECT_LONG', managerName: '이냐키 살라자르', avgOvr: 80, financeTier: 3, continentalCup: 'EUROPA' },
+  { id: 'es_sevilla', name: '세비야 화이트', shortName: 'SEV', leagueId: 'es_primera', primaryColor: '#A31B24', secondaryColor: '#F7F5EF', reputation: 81, tactic: 'WING_CROSS', managerName: '알바로 나바로', avgOvr: 78, financeTier: 3, continentalCup: 'NONE' },
+
+  // England 1st (Tier 1)
+  { id: 'en_man_sky', name: '맨체스터 블루', shortName: 'MCB', leagueId: 'en_prime', primaryColor: '#2E7DAF', secondaryColor: '#EBF4FA', reputation: 97, tactic: 'POSSESSION', managerName: '페드로 과르디', avgOvr: 90, financeTier: 5, continentalCup: 'CHAMPIONS' },
   { id: 'en_london_c', name: '런던 캐논스', shortName: 'LDC', leagueId: 'en_prime', primaryColor: '#B71C24', secondaryColor: '#F5F2EA', reputation: 95, tactic: 'GEGENPRESS', managerName: '미카엘 아테라', avgOvr: 88, financeTier: 5, continentalCup: 'CHAMPIONS' },
-  { id: 'en_mersey', name: '머지사이드 도크', shortName: 'MSD', leagueId: 'en_prime', primaryColor: '#A81722', secondaryColor: '#124634', reputation: 95, tactic: 'GEGENPRESS', managerName: '아르네 슬로터', avgOvr: 88, financeTier: 5, continentalCup: 'CHAMPIONS' },
-  { id: 'en_man_red', name: '맨체스터 스칼렛', shortName: 'MNS', leagueId: 'en_prime', primaryColor: '#AD1C24', secondaryColor: '#1E1E1E', reputation: 91, tactic: 'COUNTER', managerName: '루벤 아모르', avgOvr: 84, financeTier: 5, continentalCup: 'EUROPA' },
-  { id: 'en_north_l', name: '북런던 릴리', shortName: 'NLL', leagueId: 'en_prime', primaryColor: '#1A2D4F', secondaryColor: '#F5F5F0', reputation: 88, tactic: 'FLUID_TRANSITION', managerName: '안젤로 포스', avgOvr: 83, financeTier: 4, continentalCup: 'EUROPA' },
-  { id: 'en_brighton', name: '서식스 시걸스', shortName: 'SSG', leagueId: 'en_prime', primaryColor: '#195AA6', secondaryColor: '#F5F7FA', reputation: 83, tactic: 'POSSESSION', managerName: '파비안 휠러', avgOvr: 79, financeTier: 3, continentalCup: 'NONE' },
-  { id: 'en_newcastle', name: '타인사이드 툰', shortName: 'TST', leagueId: 'en_prime', primaryColor: '#1D1F21', secondaryColor: '#F4F4F0', reputation: 86, tactic: 'DIRECT_LONG', managerName: '에드워드 하우', avgOvr: 82, financeTier: 4, continentalCup: 'EUROPA' },
+  { id: 'en_mersey', name: '리버풀 레드', shortName: 'LVR', leagueId: 'en_prime', primaryColor: '#A81722', secondaryColor: '#124634', reputation: 95, tactic: 'GEGENPRESS', managerName: '아르네 슬로터', avgOvr: 88, financeTier: 5, continentalCup: 'CHAMPIONS' },
+  { id: 'en_man_red', name: '맨체스터 레드', shortName: 'MCR', leagueId: 'en_prime', primaryColor: '#AD1C24', secondaryColor: '#1E1E1E', reputation: 91, tactic: 'COUNTER', managerName: '루벤 아모르', avgOvr: 84, financeTier: 5, continentalCup: 'EUROPA' },
+  { id: 'en_north_l', name: '북런던 화이트', shortName: 'NLW', leagueId: 'en_prime', primaryColor: '#1A2D4F', secondaryColor: '#F5F5F0', reputation: 89, tactic: 'FLUID_TRANSITION', managerName: '안젤로 포스', avgOvr: 83, financeTier: 4, continentalCup: 'EUROPA' },
+  { id: 'en_brighton', name: '브라이턴 시걸스', shortName: 'BHA', leagueId: 'en_prime', primaryColor: '#195AA6', secondaryColor: '#F5F7FA', reputation: 83, tactic: 'POSSESSION', managerName: '파비안 휠러', avgOvr: 79, financeTier: 3, continentalCup: 'NONE', youthFocus: true },
+  { id: 'en_newcastle', name: '뉴캐슬 블랙화이트', shortName: 'NEW', leagueId: 'en_prime', primaryColor: '#1D1F21', secondaryColor: '#F4F4F0', reputation: 86, tactic: 'DIRECT_LONG', managerName: '에드워드 하우', avgOvr: 82, financeTier: 4, continentalCup: 'EUROPA' },
 ];
 
 export function cloneInitialClubs(): Record<string, Club> {

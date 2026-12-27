@@ -3,6 +3,14 @@ import { budget, competition, goals, review } from './strategy';
 import { generateMidseasonReactions, generateSeasonReactions } from './reactions';
 import { createClutchMatch, resolveClutchChoice } from './clutchEngine';
 import {
+  ARCHETYPE_LIST,
+  ARCHETYPE_META,
+  advanceLivingWorld,
+  calculateMarketValue,
+  createInitialRival,
+  maybeGenerateHiddenRareEvent,
+} from './livingWorld';
+import {
   generateCrisisEvent,
   generateTransferOffers,
   getEffectiveCompatibility,
@@ -73,38 +81,29 @@ export function generateDraftCandidates(
   const labels = getStatLabels(position);
 
   return roles.map((role, idx) => {
-    const base = [42, 42, 42, 42, 42, 42];
+    const base = [40, 40, 40, 40, 40, 40];
     const [p1, p2] = role.preferredStats;
-    base[p1] += rng.int(10, 15);
-    base[p2] += rng.int(8, 13);
+    base[p1] += rng.int(7, 11);
+    base[p2] += rng.int(5, 9);
 
-    // Balance budget to 272 total so starting OVR lands around 49-53
+    // Balance budget to 258 total so 16yo starting OVR lands cleanly around 45-47
     for (let i = 0; i < 6; i++) {
       if (i !== p1 && i !== p2) {
-        base[i] += rng.int(-5, 5);
+        base[i] += rng.int(-4, 4);
       }
     }
     const sum = base.reduce((a, b) => a + b, 0);
-    const diff = 272 - sum;
+    const diff = 258 - sum;
     base[p1] += Math.floor(diff / 2);
     base[p2] += diff - Math.floor(diff / 2);
 
     const stats = arrayToStats(base);
     const ovr = calculateOvr(position, stats);
 
-    // Hidden potential range depends on difficulty
-    const potMin = difficulty === 'HARDCORE' ? 78 : difficulty === 'WORLD_CLASS' ? 81 : 84;
-    const potMax = difficulty === 'HARDCORE' ? 95 : 98;
+    // Hidden potential range depends on difficulty (never spoiled at draft!)
+    const potMin = difficulty === 'HARDCORE' ? 78 : difficulty === 'WORLD_CLASS' ? 82 : 85;
+    const potMax = difficulty === 'HARDCORE' ? 95 : 99;
     const hiddenPotential = rng.int(potMin, potMax);
-
-    const potentialHint =
-      hiddenPotential >= 93
-        ? '스카우트 평가: 세대를 대표할 월드클래스 잠재력 감지'
-        : hiddenPotential >= 88
-          ? '스카우트 평가: 5대 리그 주전급으로 성장할 탄탄한 재목'
-          : hiddenPotential >= 83
-            ? '스카우트 평가: 꾸준한 출전과 전술 궁합이 관건인 대기만성형'
-            : '스카우트 평가: 천장이 낮아 보이나 혹독한 전략으로 돌파 필요';
 
     return {
       id: `cand_${idx}_${role.id}`,
@@ -113,7 +112,7 @@ export function generateDraftCandidates(
       stats,
       ovr,
       scoutSummary: `${labels[p1]}·${labels[p2]} 중심 · ${role.description}`,
-      potentialHint,
+      potentialHint: '잠재력: 미확인 — 시즌을 뛰며 숨겨진 성장 특성 발견',
       hiddenPotential,
     };
   });
@@ -237,12 +236,12 @@ export function createNewCareer(params: {
       ? SCENARIOS.find((s) => s.id === params.scenarioId)
       : undefined;
 
-  let startClubId = 'kr_busan_m';
+  let startClubId = 'kr_hs_seoul';
   let nationality = params.nationality;
-  let age = 18;
+  let age = 16;
   let squadRole: SquadRole = 'STARTER';
   let wealth = 0;
-  let trust = 58;
+  let trust = 62;
   let roleId = params.candidate.roleId;
   const statsArr = statsToArray(params.candidate.stats);
   const traits = params.candidate.startingTrait ? [params.candidate.startingTrait] : [];
@@ -261,20 +260,24 @@ export function createNewCareer(params: {
       roleId = scenarioDef.startRoleId;
     }
     for (let i = 0; i < 6; i++) {
-      statsArr[i] = clamp(statsArr[i] + scenarioDef.startOvrBonus, 30, 92);
+      statsArr[i] = clamp(statsArr[i] + scenarioDef.startOvrBonus + 2, 30, 92);
     }
   } else {
     if (nationality === 'KR') {
-      startClubId = rng.pick(['kr_busan_m', 'kr_chungnam', 'kr_seongnam_c', 'kr_bucheon_f']);
+      startClubId = rng.pick(['kr_hs_seoul', 'kr_hs_suwon', 'kr_hs_pohang']);
+      age = 16;
     } else if (nationality === 'EN') {
       startClubId = rng.pick(['uk_bristol_r', 'uk_coventry_s', 'uk_norwich_c']);
-      for (let i = 0; i < 6; i++) statsArr[i] += 5;
+      age = 17;
+      for (let i = 0; i < 6; i++) statsArr[i] += 7;
     } else if (nationality === 'JP') {
       startClubId = rng.pick(['kr_incheon_h', 'kr_gwangju_p']);
-      for (let i = 0; i < 6; i++) statsArr[i] += 3;
+      age = 17;
+      for (let i = 0; i < 6; i++) statsArr[i] += 5;
     } else {
-      startClubId = rng.pick(['be_bruges', 'nl_eindhoven', 'uk_norwich_c']);
-      for (let i = 0; i < 6; i++) statsArr[i] += 6;
+      startClubId = rng.pick(['be_bruges', 'nl_eindhoven', 'nl_amsterdam']);
+      age = 17;
+      for (let i = 0; i < 6; i++) statsArr[i] += 8;
     }
   }
 
@@ -282,9 +285,11 @@ export function createNewCareer(params: {
   const ovr = calculateOvr(params.position, stats);
   const startClub = clubs[startClubId];
   const startLeague = LEAGUES[startClub.leagueId];
-  const initWage = Number(
-    Math.max(0.4, (0.55 + (ovr - 45) * 0.08) * startLeague.wageMultiplier * 0.45).toFixed(1)
-  );
+  const isYouth = startLeague.tier === 5;
+  const initWage = isYouth
+    ? 0
+    : Number(Math.max(0.4, (0.55 + (ovr - 45) * 0.08) * startLeague.wageMultiplier * 0.45).toFixed(1));
+  const growthArchetype = rng.pick(ARCHETYPE_LIST);
 
   const state: CareerState = {
     id: `career_${Date.now()}`,
@@ -313,14 +318,27 @@ export function createNewCareer(params: {
     stats,
     ovr,
     peakOvr: ovr,
-    hiddenPotential: Math.max(ovr + 8, params.candidate.hiddenPotential),
+    hiddenPotential: Math.max(ovr + 10, params.candidate.hiddenPotential),
+    growthArchetype,
+    archetypeDiscovered: false,
+    archetypeBurstUsed: false,
+    firstProClubId: isYouth ? undefined : startClubId,
+    nationalTeam: {
+      caps: 0,
+      goals: 0,
+      calledUp: false,
+      worldCups: 0,
+      worldCupWon: false,
+    },
+    triggeredRareEvents: [],
+    injuryHistoryCount: 0,
     focusStats: params.focusStats,
     trainingPreset: 'BALANCED',
     traits,
-    fatigue: 15,
+    fatigue: 12,
     trust,
     form: 0,
-    reputation: clamp(Math.round(startClub.reputation * 0.55), 18, 65),
+    reputation: clamp(Math.round(startClub.reputation * 0.55), 14, 65),
     wealth,
     militaryStatus: nationality === 'KR' ? 'PENDING' : 'NOT_APPLICABLE',
     clubs,
@@ -328,7 +346,7 @@ export function createNewCareer(params: {
       clubId: startClubId,
       wage: initWage,
       yearsLeft: 2,
-      buyout: Math.round(initWage * 14),
+      buyout: isYouth ? 0 : Math.round(initWage * 14),
       squadRole,
     },
     seasonsAtClub: 0,
@@ -351,8 +369,10 @@ export function createNewCareer(params: {
         id: 'news_init',
         seasonYear: 2026,
         phaseLabel: '데뷔',
-        source: '풋볼 인사이드',
-        headline: `${params.name.trim() || '김도전'}, ${startClub.name} 입단 확정 — "${startLeague.name}에서 증명하겠다"`,
+        source: isYouth ? '고교 축구 통신' : '풋볼 인사이드',
+        headline: isYouth
+          ? `만 16세 ${params.name.trim() || '김도전'}, ${startClub.name} 1군 콜업 — "고교 무대를 넘어 프로와 유럽까지!"`
+          : `${params.name.trim() || '김도전'}, ${startClub.name} 입단 확정 — "${startLeague.name}에서 증명하겠다"`,
         tone: 'POSITIVE',
       },
     ],
@@ -360,6 +380,9 @@ export function createNewCareer(params: {
     awards: [],
   };
 
+  state.marketValue = calculateMarketValue(state);
+  state.rival = createInitialRival(state, rng);
+  state.rngState = rng.state;
   state.diagnostics = computeDiagnostics(state);
   return state;
 }
@@ -508,6 +531,7 @@ function simulateHalfMetrics(
     state.staff.medical * 7;
 
   if (state.traits.includes('GLASS_GENIUS')) fatigueGain = Math.round(fatigueGain * 1.45);
+  if (state.growthArchetype === 'GLASS_WUNDERKIND') fatigueGain = Math.round(fatigueGain * 1.22);
   if (state.traits.includes('IRON_LUNGS')) fatigueGain = Math.round(fatigueGain * 0.68);
 
   // Random training/match injury if fatigue is high
@@ -524,6 +548,7 @@ function simulateHalfMetrics(
   const injMult =
     (state.difficulty === 'HARDCORE' ? 1.35 : state.difficulty === 'WORLD_CLASS' ? 1.1 : 0.8) *
     (state.traits.includes('GLASS_GENIUS') ? 1.55 : 1.0) *
+    (state.growthArchetype === 'GLASS_WUNDERKIND' ? 1.32 : 1.0) *
     Math.max(0.4, 1 - state.staff.medical * 0.18);
 
   if (apps && !state.activeInjury && rng.chance(injBaseChance * injMult)) {
@@ -554,13 +579,28 @@ function simulateHalfMetrics(
   };
 }
 
+function discoverArchetype(state: CareerState) {
+  if (!state.growthArchetype || state.archetypeDiscovered) return;
+  state.archetypeDiscovered = true;
+  const meta = ARCHETYPE_META[state.growthArchetype];
+  state.pendingDiscoveryBanner = `${meta.discoveryTitle} — ${meta.discoveryDesc}`;
+  state.news.unshift({
+    id: `arch_${state.seasonYear}_${state.half}`,
+    seasonYear: state.seasonYear,
+    phaseLabel: '재능 개화',
+    source: '스카우트 특보',
+    headline: `[재능 발견] ${state.name}, ${meta.name} 체질 확인!`,
+    tone: 'POSITIVE',
+  });
+}
+
 function applyStatGrowth(state: CareerState, halfApps: number, avgRating: number, rng: SeededRng): string {
   const club = state.clubs[state.contract.clubId];
   const compat = getEffectiveCompatibility(state.roleId, club.tactic, state.traits);
   const compatMeta = COMPAT_META[compat];
   const arr = statsToArray(state.stats);
 
-  // Age curve: peak growth 18..23, slow 24..28, plateau 29..30, decline 31+
+  // Age curve: peak growth 16..23, slow 24..28, plateau 29..30, decline 31+
   if (state.age >= 31) {
     state.growthLog?.push(`${state.half===1?'전':'후'}반기　만 ${state.age}세 신체 능력 하락 / 의료팀 ${state.staff.medical}단계`);
     const declineBase = (state.age - 30) * (state.difficulty === 'HARDCORE' ? 0.9 : 0.65);
@@ -577,29 +617,104 @@ function applyStatGrowth(state: CareerState, halfApps: number, avgRating: number
     return `만 ${state.age}세 노쇠 진행 (신체 능력치 소폭 하락)`;
   }
 
-  const room = clamp((state.hiddenPotential-state.ovr)/13, 0, 1);
-  const age = state.age <= 22 ? 1 : state.age <= 26 ? 0.86 : 0.57;
-  const exposure = state.contract.squadRole === 'BENCH' ? 0.54 : state.contract.squadRole==='ROTATION' ? .91 : 1;
-  const time = clamp(halfApps / 15, 0.12, 1.08) * exposure;
-  const rating = clamp(1 + (avgRating-6.7)*0.13,0.84,1.12);
-  const load = state.trainingPreset === 'INTENSE' ? 1.23 : state.trainingPreset === 'RECOVERY' ? 0.76 : 1;
-  const fatigue = 1 - Math.max(0,state.fatigue-60)*0.006;
-  const fit = 1+(compatMeta.growthMult-1)*0.44;
-  const coach = 1+state.staff.coach*0.08;
-  const talent = state.traits.includes('GLASS_GENIUS') ? 1.14 : 1;
-  const base = Math.min(3.25,2.85*age*room*time*rating*load*fatigue*fit*coach*talent*(1-(state.adaptation??0)/2));
-  const runs = state.focusRun ?? Array(6).fill(0);
-  const cap = state.age < 24 ? 94 : 99;
-  for (let i=0;i<6;i++) {
-    const focus = state.focusStats.includes(i);
-    const multiplier = focus ? 1.31 - Math.min(0.36, runs[i]*0.06) : 0.78;
-    const bonus = focus && state.traits.includes('TRAINING_MANIAC') ? 1.15 : 1;
-    const gain = base * multiplier * bonus * (arr[i] >= 88 ? .68 : 1);
-    arr[i] = Math.min(Math.max(cap,arr[i]),arr[i]+Math.floor(gain+rng.next()));
-    runs[i] = focus ? runs[i]+1 : 0;
+  const arch = state.growthArchetype;
+  let archMult = 1.0;
+  let burstTriggered = false;
+
+  // Hidden Growth Archetype Rules (discovered dynamically!)
+  if (arch === 'EARLY_PRODIGY') {
+    archMult = state.age <= 20 ? 1.18 : 0.95;
+    if (!state.archetypeBurstUsed && state.age >= 17 && state.age <= 19 && halfApps >= 8) {
+      const burstChance = state.age >= 18 ? 0.68 : 0.42;
+      if (rng.chance(burstChance)) {
+        burstTriggered = true;
+        state.archetypeBurstUsed = true;
+        state.hiddenPotential = Math.max(state.hiddenPotential, 92);
+        for (let i = 0; i < 6; i++) {
+          const boost = state.focusStats.includes(i) ? rng.int(10, 14) : rng.int(7, 11);
+          arr[i] = Math.min(92, arr[i] + boost);
+        }
+        discoverArchetype(state);
+        state.growthLog?.push(`⚡ 조기 개화 천재 대폭발! 만 ${state.age}세에 기량이 폭등했습니다.`);
+      }
+    }
+  } else if (arch === 'LATE_BLOOMER') {
+    if (state.age <= 21) {
+      archMult = 0.78;
+    } else if (!state.archetypeBurstUsed && state.age >= 22 && state.age <= 25 && halfApps >= 8) {
+      const burstChance = state.age >= 24 ? 0.78 : 0.44;
+      if (rng.chance(burstChance)) {
+        burstTriggered = true;
+        state.archetypeBurstUsed = true;
+        state.hiddenPotential = Math.max(state.hiddenPotential, 93);
+        for (let i = 0; i < 6; i++) {
+          const boost = state.focusStats.includes(i) ? rng.int(10, 15) : rng.int(8, 12);
+          arr[i] = Math.min(95, arr[i] + boost);
+        }
+        discoverArchetype(state);
+        state.growthLog?.push(`🔥 대기만성 대폭발! 만 ${state.age}세에 잠들어 있던 재능이 한꺼번에 터졌습니다.`);
+      }
+    }
+  } else if (arch === 'TRAINING_GRINDER') {
+    if (state.trainingPreset === 'INTENSE') {
+      archMult = 1.2;
+      if (state.half === 2) {
+        state.hiddenPotential = Math.min(99, state.hiddenPotential + 1);
+      }
+      if (state.age >= 18 && !state.archetypeDiscovered) {
+        discoverArchetype(state);
+      }
+    }
+  } else if (arch === 'GLASS_WUNDERKIND') {
+    archMult = 1.28;
+    if (state.age <= 22 && state.ovr - state.seasonOvrStart >= 5 && !state.archetypeDiscovered) {
+      discoverArchetype(state);
+    }
+  } else if (arch === 'MENTOR_SYNERGY') {
+    if (compat === 'S' || compat === 'A') {
+      archMult = 1.34;
+      if (state.age >= 17 && !state.archetypeDiscovered) {
+        discoverArchetype(state);
+      }
+    } else if (compat === 'C' || compat === 'D') {
+      archMult = 0.76;
+    }
   }
-  state.focusRun = runs;
-  (state.growthLog ??= []).push(`${state.half===1?'전':'후'}반기  ${halfApps}경기 / 평점 ${halfApps?avgRating:'—'} / 궁합 ${compat} / 피로 ${state.fatigue}${state.adaptation?' / 이적 적응 중':''}`);
+
+  const youthClubBonus =
+    club.youthFocus && LEAGUES[club.leagueId].tier <= 4 && state.age <= 22 ? 1.26 : 1.0;
+
+  if (!burstTriggered) {
+    const room = clamp((state.hiddenPotential - state.ovr) / 13, 0, 1);
+    const age = state.age <= 22 ? 1 : state.age <= 26 ? 0.86 : 0.57;
+    const exposure = state.contract.squadRole === 'BENCH' ? 0.38 : state.contract.squadRole === 'ROTATION' ? 0.91 : 1;
+    const time = clamp(halfApps / 15, 0.12, 1.08) * exposure;
+    const rating = clamp(1 + (avgRating - 6.7) * 0.13, 0.84, 1.12);
+    const load = state.trainingPreset === 'INTENSE' ? 1.23 : state.trainingPreset === 'RECOVERY' ? 0.76 : 1;
+    const fatigue = 1 - Math.max(0, state.fatigue - 60) * 0.006;
+    const fit = 1 + (compatMeta.growthMult - 1) * 0.44;
+    const coach = 1 + state.staff.coach * 0.08;
+    const talent = state.traits.includes('GLASS_GENIUS') ? 1.14 : 1;
+    const base = Math.min(
+      3.25,
+      2.85 * age * room * time * rating * load * fatigue * fit * coach * talent * archMult * youthClubBonus * (1 - (state.adaptation ?? 0) / 2)
+    );
+    const runs = state.focusRun ?? Array(6).fill(0);
+    const cap = state.age < 24 ? 94 : 99;
+    for (let i = 0; i < 6; i++) {
+      const focus = state.focusStats.includes(i);
+      const multiplier = focus ? 1.31 - Math.min(0.36, runs[i] * 0.06) : 0.78;
+      const bonus = focus && state.traits.includes('TRAINING_MANIAC') ? 1.15 : 1;
+      const gain = base * multiplier * bonus * (arr[i] >= 88 ? 0.68 : 1);
+      arr[i] = Math.min(Math.max(cap, arr[i]), arr[i] + Math.floor(gain + rng.next()));
+      runs[i] = focus ? runs[i] + 1 : 0;
+    }
+    state.focusRun = runs;
+  }
+
+  (state.growthLog ??= []).push(
+    `${state.half === 1 ? '전' : '후'}반기  ${halfApps}경기 / 평점 ${halfApps ? avgRating : '—'} / 궁합 ${compat} / 피로 ${state.fatigue}${state.adaptation ? ' / 이적 적응 중' : ''}`
+  );
   state.stats = arrayToStats(arr);
   const newOvr = calculateOvr(state.position, state.stats);
   const delta = newOvr - state.ovr;
@@ -608,9 +723,13 @@ function applyStatGrowth(state: CareerState, halfApps: number, avgRating: number
   return delta > 0 ? `OVR +${delta} 상승 (${newOvr})` : `OVR 유지 (${newOvr})`;
 }
 
-function closeHalf(next:CareerState,sim:ReturnType<typeof simulateHalfMetrics>,rng:SeededRng) {
-  applyStatGrowth(next,sim.apps,sim.avgRating,rng);
+function closeHalf(next: CareerState, sim: ReturnType<typeof simulateHalfMetrics>, rng: SeededRng) {
+  applyStatGrowth(next, sim.apps, sim.avgRating, rng);
   if (sim.injuryMsg) {
+    next.injuryHistoryCount = (next.injuryHistoryCount ?? 0) + 1;
+    if (next.growthArchetype === 'GLASS_WUNDERKIND' && !next.archetypeDiscovered) {
+      discoverArchetype(next);
+    }
     const severe = sim.injuryMsg.includes('장기');
     next.activeInjury = {
       name: severe ? '십자인대/발목 중상' : '근육 파열',
@@ -627,7 +746,7 @@ function closeHalf(next:CareerState,sim:ReturnType<typeof simulateHalfMetrics>,r
     next.news.unshift({
       id: `inj_${next.seasonYear}_${next.half}_${rng.int(100, 999)}`,
       seasonYear: next.seasonYear,
-      phaseLabel: next.half===1?'전반기':'후반기',
+      phaseLabel: next.half === 1 ? '전반기' : '후반기',
       source: '메디컬 데스크',
       headline: `${next.name}, ${sim.injuryMsg}`,
       tone: 'CRITICAL',
@@ -636,8 +755,7 @@ function closeHalf(next:CareerState,sim:ReturnType<typeof simulateHalfMetrics>,r
 
   // Role change training progress
   if (next.roleTrainingTargetId) {
-    const step =
-      next.staff.coach >= 2 || next.traits.includes('TACTICAL_CHAMELEON') ? 2 : 1;
+    const step = next.staff.coach >= 2 || next.traits.includes('TACTICAL_CHAMELEON') ? 2 : 1;
     next.roleTrainingProgress += step;
     if (next.roleTrainingProgress >= 2) {
       next.roleId = next.roleTrainingTargetId;
@@ -646,7 +764,7 @@ function closeHalf(next:CareerState,sim:ReturnType<typeof simulateHalfMetrics>,r
       next.news.unshift({
         id: `role_${next.seasonYear}_${next.half}`,
         seasonYear: next.seasonYear,
-        phaseLabel: next.half===1?'전반기':'후반기',
+        phaseLabel: next.half === 1 ? '전반기' : '후반기',
         source: '전술 리포트',
         headline: `${next.name}, 새 역할 [${getRoleById(next.roleId).name}] 완벽 습득!`,
         tone: 'POSITIVE',
@@ -655,7 +773,202 @@ function closeHalf(next:CareerState,sim:ReturnType<typeof simulateHalfMetrics>,r
   }
 
   next.adaptation = 0;
+}
 
+function mergeSecondHalfMetrics(
+  next: CareerState,
+  sim: ReturnType<typeof simulateHalfMetrics>
+) {
+  next.currentHalfApps += sim.apps;
+  next.currentHalfStarts += sim.starts;
+  next.currentHalfRatingSum += sim.avgRating * sim.apps;
+
+  const m = next.currentHalfMetrics;
+  const weighted = (prev: number, cur: number) =>
+    Math.round((prev * (next.currentHalfApps - sim.apps) + cur * sim.apps) / Math.max(1, next.currentHalfApps));
+  m.goals += sim.metrics.goals;
+  m.assists += sim.metrics.assists;
+  m.xgDelta = Number((m.xgDelta + sim.metrics.xgDelta).toFixed(1));
+  m.keyPasses += sim.metrics.keyPasses;
+  m.passAcc = weighted(m.passAcc, sim.metrics.passAcc);
+  m.tacklesWon += sim.metrics.tacklesWon;
+  m.cleanSheets += sim.metrics.cleanSheets;
+  m.aerialWinPct = weighted(m.aerialWinPct, sim.metrics.aerialWinPct);
+  m.saves += sim.metrics.saves;
+  m.savePct = weighted(m.savePct, sim.metrics.savePct);
+  m.xgaPrevented = Number((m.xgaPrevented + sim.metrics.xgaPrevented).toFixed(1));
+}
+
+/**
+ * 1-Button Full-Season Simulation ("시즌 보내기"):
+ * Runs both halves in one click and ONLY pauses for genuine climax matches
+ * (Cup Final, Asian Games Final, World Cup, High School Final) or Hidden Rare / Turning-Point Events.
+ * Routine seasons jump straight to the explosive Summer Season Recap!
+ */
+export function playFullSeason(state: CareerState): CareerState {
+  const next = structuredClone(state);
+  const rng = new SeededRng(next.rngState);
+
+  next.half = 1;
+  next.objective = goals(next).find((g) => g.kind === next.ambition) ?? goals(next)[0];
+  next.publicPromise = false;
+  next.streak = 0;
+  next.leagueSwing = 0;
+  next.cupResult = undefined;
+  next.openingReputation = next.reputation;
+  next.firstClub = next.contract.clubId;
+  next.firstWage = next.contract.wage;
+  next.growthLog = [];
+  next.marketBoost = 0;
+  next.seasonOvrStart = next.ovr;
+  next.seasonStatsStart = structuredClone(next.stats);
+  next.winterActionUsed = false;
+  next.clutchBonusRating = 0;
+  next.lastEventMessage = undefined;
+  next.pendingDiscoveryBanner = undefined;
+
+  // 1st Half
+  const sim1 = simulateHalfMetrics(next, rng);
+  next.currentHalfApps = sim1.apps;
+  next.currentHalfStarts = sim1.starts;
+  next.currentHalfRatingSum = sim1.avgRating * sim1.apps;
+  next.currentHalfMetrics = sim1.metrics;
+  next.fatigue = clamp(next.fatigue + sim1.fatigueGain, 0, 100);
+  next.trust = clamp(next.trust + sim1.trustDelta, 5, 100);
+  if (next.traits.includes('ONE_CLUB_LOYAL') && next.seasonsAtClub >= 3) {
+    next.trust = Math.max(55, next.trust);
+  }
+  closeHalf(next, sim1, rng);
+
+  // 2nd Half
+  next.half = 2;
+  const sim2 = simulateHalfMetrics(next, rng);
+  mergeSecondHalfMetrics(next, sim2);
+  next.fatigue = clamp(next.fatigue + sim2.fatigueGain, 0, 100);
+  next.trust = clamp(next.trust + sim2.trustDelta, 5, 100);
+  closeHalf(next, sim2, rng);
+
+  const club = next.clubs[next.contract.clubId];
+  const league = LEAGUES[club.leagueId];
+
+  // Priority 1: Conditional Hidden Rare Events!
+  const rareEvent = maybeGenerateHiddenRareEvent(next, rng);
+  if (rareEvent) {
+    if (rareEvent.rareEventId) {
+      next.triggeredRareEvents = [...(next.triggeredRareEvents ?? []), rareEvent.rareEventId];
+    }
+    next.activeCrisis = rareEvent;
+    next.phase = 'CRISIS_EVENT';
+    next.rngState = rng.state;
+    next.diagnostics = computeDiagnostics(next);
+    return next;
+  }
+
+  // Priority 2: Genuine Climax Matches (Only high-stakes finals!)
+  const queue = [];
+  if (sim2.apps > 0 && !sim2.injuryMsg) {
+    // 2a. Asian Games Final (Korean military exemption)
+    if (
+      next.nationality === 'KR' &&
+      next.militaryStatus === 'PENDING' &&
+      (next.age === 22 || next.age === 25) &&
+      next.ovr >= 62
+    ) {
+      queue.push(
+        createClutchMatch(next, rng, {
+          competition: '아시안게임 남자축구',
+          stageLabel: '아시안게임 결승전 (승리 시 병역 특례!)',
+          opponentName: '일본 U23 대표팀',
+          opponentShort: 'JPN',
+          opponentColor: '#1B3E80',
+          opponentStrength: 74,
+          isInternational: true,
+          isAsianGamesFinal: true,
+        })
+      );
+    }
+
+    // 2b. High School National Championship Final (age 17 showcase before pro entry!)
+    if (league.tier === 5 && next.age === 17) {
+      const oppPool = Object.values(next.clubs).filter((c) => c.leagueId === 'kr_youth' && c.id !== club.id);
+      const opp = oppPool.length > 0 ? rng.pick(oppPool) : club;
+      queue.push(
+        createClutchMatch(next, rng, {
+          competition: '전국 고교 선수권',
+          stageLabel: '전국 고교 대회 결승 (프로 스카우트 총출동)',
+          opponentName: opp.name,
+          opponentShort: opp.shortName,
+          opponentColor: opp.primaryColor,
+          opponentStrength: opp.avgOvr + 2,
+        })
+      );
+    }
+
+    // 2c. Continental Cup Final (Champions / Europa / Asian)
+    const reachedFinal =
+      club.continentalCup !== 'NONE' &&
+      rng.chance(clamp(0.18 + (sim2.avgRating - 6.7) * 0.16 + (club.avgOvr - 76) * 0.008, 0.06, 0.52));
+    if (reachedFinal) {
+      const cupName =
+        club.continentalCup === 'CHAMPIONS'
+          ? '유러피언 챔피언스 컵'
+          : club.continentalCup === 'EUROPA'
+            ? '유로파 챌린지 컵'
+            : '아시안 챔피언스 컵';
+      const topClubs = Object.values(next.clubs).filter(
+        (c) => c.continentalCup === club.continentalCup && c.id !== club.id
+      );
+      const opp = topClubs.length > 0 ? rng.pick(topClubs) : club;
+      queue.push(
+        createClutchMatch(next, rng, {
+          competition: cupName,
+          stageLabel: `${cupName} 결승`,
+          opponentName: opp.name,
+          opponentShort: opp.shortName,
+          opponentColor: opp.primaryColor,
+          opponentStrength: opp.avgOvr + 2,
+        })
+      );
+    }
+
+    // 2d. 4-Year World Cup Knockout Stage (if called up to national team!)
+    const isWorldCupYear = (next.seasonYear - 2026) % 4 === 0 && next.seasonYear >= 2026;
+    const ntThreshold = next.nationality === 'KR' || next.nationality === 'JP' ? 68 : 78;
+    if (isWorldCupYear && league.tier <= 4 && next.ovr >= ntThreshold && queue.length === 0) {
+      queue.push(
+        createClutchMatch(next, rng, {
+          competition: `${next.seasonYear} 월드컵`,
+          stageLabel: '월드컵 토너먼트 결전',
+          opponentName: rng.pick(['브라질 대표팀', '프랑스 대표팀', '스페인 대표팀', '독일 대표팀']),
+          opponentShort: 'WC',
+          opponentColor: '#1d4ed8',
+          opponentStrength: 85,
+          isInternational: true,
+        })
+      );
+    }
+  }
+
+  if (queue.length > 0) {
+    next.activeClutchMatch = queue.shift();
+    next.pendingClutchQueue = queue;
+    next.phase = 'CLUTCH_MATCH';
+    next.rngState = rng.state;
+    next.diagnostics = computeDiagnostics(next);
+    return next;
+  }
+
+  // Priority 3: Occasional major career event (~20% of pro seasons so traits/sacking still happen organically!)
+  if (league.tier <= 4 && rng.chance(0.2)) {
+    next.activeCrisis = generateCrisisEvent(next, rng);
+    next.phase = 'CRISIS_EVENT';
+    next.rngState = rng.state;
+    next.diagnostics = computeDiagnostics(next);
+    return next;
+  }
+
+  // Routine season (~65%): 1-button instant jump straight to Season Recap & Offers!
+  return finalizeSeason(next, rng);
 }
 
 export function startSeasonFirstHalf(state: CareerState): CareerState {
@@ -678,6 +991,7 @@ export function startSeasonFirstHalf(state: CareerState): CareerState {
   next.winterActionUsed = false;
   next.clutchBonusRating = 0;
   next.lastEventMessage = undefined;
+  next.pendingDiscoveryBanner = undefined;
 
   const sim = simulateHalfMetrics(next, rng);
 
@@ -780,6 +1094,19 @@ export function finishClutchMatch(state: CareerState): CareerState {
   if (match.matchRating >= 7.7 || hadGambleSuccess) next.form = clamp(next.form + 1, -2, 2);
   else if (match.matchRating <= 5.8 || match.sentOff) next.form = clamp(next.form - 1, -2, 2);
 
+  // BIG_GAME_MONSTER hidden archetype awakening on clutch heroics!
+  if (next.growthArchetype === 'BIG_GAME_MONSTER' && match.matchRating >= 7.4) {
+    next.hiddenPotential = Math.min(99, next.hiddenPotential + 1);
+    const statCap = next.age < 24 ? 94 : 99;
+    const arr = statsToArray(next.stats);
+    arr[next.focusStats[0]] = Math.min(Math.max(statCap, arr[next.focusStats[0]]), arr[next.focusStats[0]] + 2);
+    arr[next.focusStats[1]] = Math.min(Math.max(statCap, arr[next.focusStats[1]]), arr[next.focusStats[1]] + 1);
+    next.stats = arrayToStats(arr);
+    next.ovr = calculateOvr(next.position, next.stats);
+    next.peakOvr = Math.max(next.peakOvr, next.ovr);
+    discoverArchetype(next);
+  }
+
   // Asian Games Final military exemption check!
   if (match.isAsianGamesFinal) {
     if (won) {
@@ -848,7 +1175,135 @@ export function resolveCrisisOption(state: CareerState, optionId: string): Caree
   const club = next.clubs[next.contract.clubId];
   let summaryMsg = '';
 
-  if (crisis.category === 'MANAGER' && crisis.payload?.newTactic && crisis.payload?.newManager) {
+  if (crisis.category === 'RARE') {
+    if (optionId === 'rare_mentor_join' && crisis.payload?.targetClubId) {
+      const target = next.clubs[crisis.payload.targetClubId];
+      if (target) {
+        const tLeague = LEAGUES[target.leagueId];
+        const newWage = Math.max(
+          next.contract.wage,
+          Number(((0.7 + Math.max(0, next.ovr - 48) * 0.16) * tLeague.wageMultiplier * 0.38).toFixed(1))
+        );
+        next.contract = {
+          clubId: target.id,
+          wage: newWage,
+          yearsLeft: 3,
+          buyout: Math.round(newWage * 16),
+          squadRole: 'STARTER',
+        };
+        next.seasonsAtClub = 0;
+        next.trust = 85;
+        next.reputation = clamp(next.reputation + 8, 10, 100);
+        summaryMsg = `은사의 부름에 응답해 ${target.name} 전격 합류! (주전 보장 · 신뢰 85)`;
+      }
+    } else if (optionId === 'rare_mentor_stay') {
+      next.trust = clamp(next.trust + 15, 5, 100);
+      next.reputation = clamp(next.reputation + 4, 10, 100);
+      summaryMsg = '은사에게 감사를 전하고 현재 구단에 남기로 결정했습니다 (신뢰 +15).';
+    } else if (optionId === 'rare_goat_push') {
+      next.hiddenPotential = Math.min(99, next.hiddenPotential + 2);
+      next.form = 2;
+      next.reputation = 100;
+      next.fatigue = clamp(next.fatigue + 14, 0, 100);
+      summaryMsg = '"아직 배고프다!" GOAT 논쟁 속에서 스스로의 한계를 또 한 번 끌어올렸습니다.';
+    } else if (optionId === 'rare_goat_legacy') {
+      next.trust = 100;
+      next.form = Math.max(1, next.form);
+      next.reputation = clamp(next.reputation + 10, 10, 100);
+      summaryMsg = '겸손한 레전드의 품격에 전 세계 팬들이 찬사를 보냅니다 (신뢰 100).';
+    } else if (optionId === 'rare_pk_face') {
+      if (next.nationalTeam) next.nationalTeam.pkTrauma = false;
+      const arr = statsToArray(next.stats);
+      arr[next.focusStats[0]] = Math.min(99, arr[next.focusStats[0]] + 3);
+      next.stats = arrayToStats(arr);
+      next.ovr = calculateOvr(next.position, next.stats);
+      next.reputation = clamp(next.reputation + 8, 10, 100);
+      next.form = 2;
+      next.fatigue = clamp(next.fatigue + 10, 0, 100);
+      summaryMsg = '월드컵 PK 악몽을 정면으로 깨부쉈습니다! (집중 스탯 +3 · 명성 +8)';
+    } else if (optionId === 'rare_pk_pass') {
+      next.trust = clamp(next.trust + 10, 5, 100);
+      next.fatigue = clamp(next.fatigue - 10, 0, 100);
+      summaryMsg = '동료에게 키커를 양보하며 침착하게 팀을 우선했습니다 (신뢰 +10).';
+    } else if (optionId === 'rare_rebirth_switch') {
+      const roles = getRolesForPosition(next.position).filter((r) => r.id !== next.roleId);
+      if (roles[0]) next.roleId = roles[0].id;
+      const arr = statsToArray(next.stats);
+      arr[0] = Math.max(30, arr[0] - 1);
+      arr[2] = Math.min(99, arr[2] + 4);
+      arr[3] = Math.min(99, arr[3] + 3);
+      next.stats = arrayToStats(arr);
+      next.ovr = calculateOvr(next.position, next.stats);
+      next.fatigue = clamp(next.fatigue - 15, 0, 100);
+      summaryMsg = `부상을 딛고 [${getRoleById(next.roleId).name}] 역할로 대변신! 제2의 전성기가 열립니다.`;
+    } else if (optionId === 'rare_rebirth_keep') {
+      next.form = clamp(next.form + 1, -2, 2);
+      next.fatigue = clamp(next.fatigue + 8, 0, 100);
+      summaryMsg = '끝까지 나만의 플레이스타일을 고수하며 그라운드에 섭니다.';
+    } else if (optionId === 'rare_home_return' && crisis.payload?.targetClubId) {
+      const home = next.clubs[crisis.payload.targetClubId];
+      if (home) {
+        const hLeague = LEAGUES[home.leagueId];
+        const wage = Math.max(1.5, Number((2.5 * hLeague.wageMultiplier * 0.4).toFixed(1)));
+        next.contract = {
+          clubId: home.id,
+          wage,
+          yearsLeft: 2,
+          buyout: 0,
+          squadRole: 'KEY',
+        };
+        next.seasonsAtClub = 0;
+        next.trust = 95;
+        next.reputation = clamp(next.reputation + 15, 10, 100);
+        summaryMsg = `낭만의 귀환! 친정팀 ${home.name}로 전격 복귀해 팬들이 눈물을 흘립니다!`;
+      }
+    } else if (optionId === 'rare_home_donate') {
+      next.wealth = Math.max(0, Number((next.wealth - 2).toFixed(2)));
+      next.reputation = clamp(next.reputation + 7, 10, 100);
+      summaryMsg = '친정팀 유스 발전기금 2억을 기부하며 뜨거운 박수를 받았습니다 (명성 +7).';
+    } else if (optionId === 'rare_rival_fire') {
+      const arr = statsToArray(next.stats);
+      arr[next.focusStats[0]] = Math.min(99, arr[next.focusStats[0]] + 2);
+      next.stats = arrayToStats(arr);
+      next.ovr = calculateOvr(next.position, next.stats);
+      next.reputation = clamp(next.reputation + 6, 10, 100);
+      next.form = clamp(next.form + 1, -2, 2);
+      next.fatigue = clamp(next.fatigue + 12, 0, 100);
+      summaryMsg = `라이벌 ${next.rival?.name ?? ''}과의 정면 대결에서 투지를 불태웠습니다! (집중 스탯 +2)`;
+    } else if (optionId === 'rare_rival_respect') {
+      next.trust = clamp(next.trust + 10, 5, 100);
+      summaryMsg = '라이벌을 향한 품격 있는 리스펙트에 축구계 전체가 박수를 보냈습니다.';
+    } else if (optionId === 'rare_mate_captain') {
+      if (crisis.payload?.newManager) club.managerName = crisis.payload.newManager;
+      next.trust = 95;
+      next.form = clamp(next.form + 1, -2, 2);
+      next.reputation = clamp(next.reputation + 5, 10, 100);
+      next.fatigue = clamp(next.fatigue + 8, 0, 100);
+      summaryMsg = `고교 동창 ${club.managerName} 감독과 15년 만의 재회! 라커룸 주장으로 신뢰 95 확보.`;
+    } else if (optionId === 'rare_mate_pro') {
+      if (crisis.payload?.newManager) club.managerName = crisis.payload.newManager;
+      const arr = statsToArray(next.stats);
+      arr[next.focusStats[0]] = Math.min(99, arr[next.focusStats[0]] + 2);
+      next.stats = arrayToStats(arr);
+      next.ovr = calculateOvr(next.position, next.stats);
+      next.trust = clamp(next.trust + 8, 5, 100);
+      summaryMsg = '사적인 인연을 접고 철저한 프로로 경쟁해 집중 스탯 +2를 끌어올렸습니다.';
+    } else if (optionId === 'rare_lastwc_go') {
+      next.retirePostponed = true;
+      const arr = statsToArray(next.stats);
+      for (let i = 0; i < 6; i++) arr[i] = Math.min(99, arr[i] + 2);
+      next.stats = arrayToStats(arr);
+      next.ovr = calculateOvr(next.position, next.stats);
+      next.reputation = clamp(next.reputation + 10, 10, 100);
+      next.form = 2;
+      next.fatigue = clamp(next.fatigue + 20, 0, 100);
+      summaryMsg = '은퇴를 미룬 마지막 월드컵 라스트 댄스! 전 능력치 +2 회춘 투혼!';
+    } else {
+      next.fatigue = clamp(next.fatigue - 20, 0, 100);
+      next.trust = clamp(next.trust + 15, 5, 100);
+      summaryMsg = '후배들에게 대표팀 자리를 물려주고 소속팀의 마지막 불꽃에 집중합니다.';
+    }
+  } else if (crisis.category === 'MANAGER' && crisis.payload?.newTactic && crisis.payload?.newManager) {
     club.tactic = crisis.payload.newTactic;
     club.managerName = crisis.payload.newManager;
     const newCompat = getEffectiveCompatibility(next.roleId, club.tactic, next.traits);
@@ -933,18 +1388,22 @@ export function resolveCrisisOption(state: CareerState, optionId: string): Caree
     }
   }
 
-  next.peakOvr=Math.max(next.peakOvr,next.ovr);
+  next.peakOvr = Math.max(next.peakOvr, next.ovr);
   next.lastEventMessage = summaryMsg;
   next.news.unshift({
     id: `ev_${crisis.id}`,
     seasonYear: next.seasonYear,
-    phaseLabel: '전반기',
-    source: '라커룸 브리핑',
+    phaseLabel: crisis.category === 'RARE' ? '히든 이벤트' : next.half === 2 ? '시즌 전환점' : '전반기',
+    source: crisis.category === 'RARE' ? '커리어 특보' : '라커룸 브리핑',
     headline: summaryMsg,
-    tone: 'NEUTRAL',
+    tone: crisis.category === 'RARE' ? 'POSITIVE' : 'NEUTRAL',
   });
 
   next.activeCrisis = undefined;
+  if (next.half === 2) {
+    // Came from 1-button playFullSeason → go directly to Season Recap!
+    return finalizeSeason(next, rng);
+  }
   next.pendingOffers = generateTransferOffers(next, rng, true);
   next.phase = 'WINTER_WINDOW';
   next.rngState = rng.state;
@@ -1201,6 +1660,12 @@ function finalizeSeason(state: CareerState, rng: SeededRng): CareerState {
     endArr[5] - startArr[5],
   ];
 
+  const worldUpdate = advanceLivingWorld(next, rng, avgRating);
+  const prevMarketValue = next.marketValue ?? 0;
+  const newMarketValue = calculateMarketValue(next);
+  next.marketValue = newMarketValue;
+  const marketValueDelta = newMarketValue - prevMarketValue;
+
   const record: SeasonRecord = {
     report,
     seasonYear: next.seasonYear,
@@ -1220,7 +1685,13 @@ function finalizeSeason(state: CareerState, rng: SeededRng): CareerState {
     metrics: structuredClone(m),
     highlight,
     statsDelta,
+    marketValue: newMarketValue,
+    marketValueDelta,
+    rivalSummary: worldUpdate.rivalSummary,
+    nationalNote: worldUpdate.nationalNote,
+    discoveryBanner: next.pendingDiscoveryBanner,
   };
+  next.pendingDiscoveryBanner = undefined;
   const seasonReaction = generateSeasonReactions(next, record, statsDelta, rng);
   record.headline = seasonReaction.headline;
   record.fanComments = seasonReaction.comments;
@@ -1245,6 +1716,10 @@ function finalizeSeason(state: CareerState, rng: SeededRng): CareerState {
   next.seasonYear += 1;
   next.seasonsAtClub += 1;
   next.contract.yearsLeft = Math.max(0, next.contract.yearsLeft - 1);
+  // High school graduation: at age 18+, player MUST move into pro football!
+  if (league.tier === 5 && next.age >= 18) {
+    next.contract.yearsLeft = 0;
+  }
   next.fatigue = clamp(next.fatigue - (32 + next.staff.medical * 6), 5, 100);
   if(next.activeInjury) {
     next.activeInjury.weeksOut -= 6;
@@ -1327,8 +1802,9 @@ function finalizeSeason(state: CareerState, rng: SeededRng): CareerState {
     }
   }
 
-  // Forced retirement at age 38
-  if (next.age >= 38) {
+  // Forced retirement (age 38, or 40 if One Last World Cup triggered!)
+  const retireAge = next.retirePostponed ? 40 : 38;
+  if (next.age >= retireAge) {
     next.rngState = rng.state;
     return retirePlayer(next);
   }
@@ -1360,6 +1836,7 @@ export function openRenewalNegotiation(state: CareerState): CareerState {
   const squadRole: SquadRole = gap >= 3 ? 'KEY' : gap >= -1 ? 'STARTER' : 'ROTATION';
   const baseWage = Number(
     Math.max(
+      0.5,
       next.contract.wage * 0.9,
       (0.7 + Math.max(0, next.ovr - 48) * 0.17) * league.wageMultiplier * 0.36
     ).toFixed(1)
@@ -1405,8 +1882,12 @@ export function completeNegotiation(state: CareerState): CareerState {
 
   if (neg.status === 'ACCEPTED') {
     const newClub = next.clubs[neg.offer.clubId];
+    const newLeague = LEAGUES[newClub.leagueId];
     if (!neg.isRenewal) {
-      next.adaptation = newClub.leagueId===next.clubs[prevClubId].leagueId ? .08 : .23;
+      next.adaptation = newClub.leagueId === next.clubs[prevClubId].leagueId ? 0.08 : 0.23;
+      if (!next.firstProClubId && newLeague.tier <= 4) {
+        next.firstProClubId = newClub.id;
+      }
     }
     if (neg.offer.isLoan) {
       next.previousContract = {...next.contract};
@@ -1433,11 +1914,12 @@ export function completeNegotiation(state: CareerState): CareerState {
       };
       if (!neg.isRenewal) {
         next.seasonsAtClub = 0;
-        next.trust = 55;
+        next.trust = neg.offer.isMentorCall ? 80 : 58;
       } else {
         next.trust = clamp(next.trust + 8, 5, 100);
       }
     }
+    next.marketValue = calculateMarketValue(next);
 
     next.news.unshift({
       id: `sign_${next.seasonYear}_${newClub.id}_${next.half}`,
@@ -1471,7 +1953,13 @@ export function completeNegotiation(state: CareerState): CareerState {
 
 export function stayAtCurrentClubSummer(state: CareerState): CareerState {
   const next = structuredClone(state);
+  const club = next.clubs[next.contract.clubId];
+  const league = LEAGUES[club.leagueId];
   if (next.contract.yearsLeft <= 0) {
+    if (league.tier === 5) {
+      // High school graduates must pick a pro offer
+      return next;
+    }
     // Must sign renewal or accept an offer; auto-open renewal if FA
     return openRenewalNegotiation(next);
   }

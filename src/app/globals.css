@@ -405,4 +405,30 @@ progress::-webkit-progress-value {background:var(--blue)}
   .clutch-pct {font-size:17px}
 }
 
+/* Pitch & Fate 2.0: 숨겨진 재능 개화 · 인생 단계 · 살아있는 세계관 · FM 딜레마 */
+.discovery-banner {background:linear-gradient(135deg,#fff7df 0%,#e8f3ff 100%);border:1.5px solid #bddaff;border-radius:16px;padding:14px 16px;margin-bottom:14px}
+.discovery-kicker {font-size:12px;font-weight:800;color:#1b64da;letter-spacing:-.01em;margin-bottom:3px}
+.discovery-text {font-size:15px;font-weight:720;color:#191f28;line-height:1.45}
+
+.life-stage-box {background:#f7f9fc;border-radius:14px;padding:11px 14px;margin-top:10px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.life-stage-tag {font-size:12px;font-weight:760;color:#1b64da;background:#e8f3ff;padding:2px 8px;border-radius:7px;flex-shrink:0}
+.life-stage-q {font-size:14px;font-weight:600;color:#333d4b;line-height:1.45}
+
+.world-pulse-list {display:grid;gap:8px;margin:12px 0 14px}
+.world-pulse-item {background:#f7f8fa;border-radius:13px;padding:10px 14px;font-size:13.5px;line-height:1.45;color:#333d4b;display:flex;align-items:baseline;gap:8px}
+.world-pulse-item.gold {background:#fff8e6;color:#7c4700}
+.world-pulse-item.blue {background:#eef5ff;color:#1b4f9c}
+.world-pulse-lbl {font-size:11.5px;font-weight:760;color:#6b7684;flex-shrink:0}
+.world-pulse-item.gold .world-pulse-lbl {color:#a15c00}
+.world-pulse-item.blue .world-pulse-lbl {color:#1b64da}
+
+.dilemma-box {margin-top:8px;padding:9px 12px;border-radius:11px;background:#f2f6fc;border-left:3px solid var(--blue)}
+.dilemma-box.mentor {background:#fff8e6;border-left-color:#d97706}
+.dilemma-box.rival {background:#fff3f5;border-left-color:#e11d48}
+.dilemma-title {font-size:13px;font-weight:740;color:#191f28}
+.dilemma-detail {font-size:12.5px;color:var(--ink-secondary);margin-top:2px;line-height:1.4}
+
+.rare-event-kicker {display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:#fff4d6;color:#a15c00;font-size:12px;font-weight:800}
+
+
 

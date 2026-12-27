@@ -30,27 +30,27 @@ export interface CareerLadderInfo {
 export function getCareerLadder(state: CareerState): CareerLadderInfo {
   const club = state.clubs[state.contract.clubId];
   const league = LEAGUES[club.leagueId];
-  const labels = ['하부리그', '1부 리그', '유럽 무대', '빅클럽 주전', '발롱도르'];
+  const labels = ['고교', 'K리그', '유럽', '빅클럽', '발롱도르'];
   const hasBallon = state.awards.some((a) => a.includes('발롱도르'));
   const isEuro = !club.leagueId.startsWith('kr_');
   const isTop5 = league.tier === 1;
   const isStarter = state.contract.squadRole === 'STARTER' || state.contract.squadRole === 'KEY';
 
   let step = 0;
-  let nextHint = '평점 7.2+ 찍고 1부 리그 오퍼를 노려보세요';
+  let nextHint = '고교 무대에서 임팩트를 남기고 프로·해외 오퍼를 따내세요';
 
   if (hasBallon) {
     step = 4;
-    nextHint = '세계 최고에 올랐습니다. 역대 최다 수상을 노려보세요!';
+    nextHint = '세계 최고에 올랐습니다. 역대 최다 발롱도르에 도전하세요!';
   } else if (isTop5 && club.avgOvr >= 80 && isStarter) {
     step = 3;
-    nextHint = '5대 리그 우승·챔스 우승과 OVR 86+로 발롱도르에 도전하세요';
+    nextHint = '5대 리그 우승·챔피언스 컵 우승과 OVR 86+로 발롱도르에 도전하세요';
   } else if (isEuro && league.tier <= 2) {
     step = 2;
-    nextHint = '유럽 무대에서 증명하고 5대 리그 빅클럽(OVR 80+) 주전을 따내세요';
-  } else if (league.tier <= 2) {
+    nextHint = '유럽 무대에서 증명하고 5대 리그 빅클럽 주전을 꿰차세요';
+  } else if (league.tier <= 4) {
     step = 1;
-    nextHint = '리그 정상급 활약으로 유럽 구단의 영입 제안을 끌어내세요';
+    nextHint = '국내 리그를 평정하고 유럽 구단의 오퍼를 끌어내세요';
   }
 
   return {
@@ -208,10 +208,16 @@ export function generateSeasonReactions(
   let headline = '';
   if (hasBallon) {
     headline = `[속보] 세계 축구의 왕좌에 오른 ${state.name}! ${record.seasonYear} 발롱도르 수상`;
+  } else if (ovrDelta >= 9) {
+    headline = `[충격] 만 ${record.age}세 ${state.name}, 1년 만에 OVR +${ovrDelta} 대폭발… "역대급 천재 떴다!"`;
+  } else if (record.nationalNote && record.nationalNote.includes('월드컵 우승')) {
+    headline = `[전설] ${state.name}, ${record.seasonYear} 월드컵 우승 트로피 번쩍! 온 나라가 열광`;
   } else if (hasTitle && record.avgRating >= 7.3) {
     headline = `[우승 특보] ${state.name}, ${record.trophies[0]} 주역! 평점 ${record.avgRating.toFixed(2)}로 시즌 지배`;
   } else if (hasAward) {
     headline = `${state.name}, '${record.awards[0]}' 영예! ${league.name} 최고의 별 우뚝`;
+  } else if (league.tier === 5) {
+    headline = `만 ${record.age}세 ${state.name}, 전국 고교 무대 맹활약… 프로·해외 스카우트 총출동!`;
   } else if (ovrDelta >= 5) {
     headline = `"폭풍 성장" 만 ${record.age}세 ${state.name}, OVR +${ovrDelta} 도약하며 ${club.name} 핵심 등극`;
   } else if (record.avgRating >= 7.4) {
@@ -226,8 +232,22 @@ export function generateSeasonReactions(
   if (hasBallon) {
     comments.push({
       author: pickAuthor(),
-      text: `${state.name} 발롱도르 실화냐 진짜 ㅠㅠ 옛날에 ${state.history[0]?.clubName ?? club.name}에서 뛰던 신인이 여기까지 왔네`,
+      text: `${state.name} 발롱도르 실화냐 진짜 ㅠㅠ 고교 유망주 시절부터 보던 애가 세계 최고가 됐네`,
       likes: rng.int(1200, 4800),
+      tone: 'HYPE',
+    });
+  } else if (ovrDelta >= 9) {
+    comments.push({
+      author: pickAuthor(),
+      text: `어?? 만 ${record.age}세에 1년 만에 OVR +${ovrDelta} 폭등 실화냐 ㄷㄷ 이번에 진짜 역대급 선수 터졌다!!`,
+      likes: rng.int(650, 2900),
+      tone: 'HYPE',
+    });
+  } else if (league.tier === 5) {
+    comments.push({
+      author: pickAuthor(),
+      text: `${club.name} ${state.name} 16살인데 벌써 클래스가 다르네 ㅋㅋ K리그는 기본이고 유럽 유스 오퍼도 올 듯`,
+      likes: rng.int(140, 520),
       tone: 'HYPE',
     });
   } else if (hasTitle) {

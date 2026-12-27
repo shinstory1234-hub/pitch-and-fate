@@ -76,7 +76,7 @@ for(const role of ['STARTER','BENCH']) {
     }
     results[pos]=total/samples;
     const [min,max]=role==='STARTER'?[4,7]:[1,2];
-    assert(results[pos]>=min && results[pos]<=max, pos+' '+role+' growth outside target range');
+    assert(results[pos]>=min && results[pos]<=max, `${pos} ${role} growth=${results[pos]} outside [${min},${max}]`);
   }
   console.log(role,results);
 }
@@ -88,10 +88,11 @@ for(const pos of positions){
     if(s.phase==='RETIRED')break;
     const offer=s.pendingOffers.find(o=>!o.blockedByClub && o.squadRole!=='BENCH');
     if(offer) s=agree(sim.openNegotiationForOffer(s,offer,false));
-    else if(!s.contract.yearsLeft)s=agree(sim.openRenewalNegotiation(s));
+    else if(!s.contract.yearsLeft && world.LEAGUES[s.clubs[s.contract.clubId].leagueId].tier <= 4) s=agree(sim.openRenewalNegotiation(s));
+    else if(!s.contract.yearsLeft && s.pendingOffers[0]) s=agree(sim.openNegotiationForOffer(s,s.pendingOffers[0],false));
     else s=sim.stayAtCurrentClubSummer(s);
   }
-  assert.equal(s.age,38);
+  assert(s.age>=38 && s.age<=40, `unexpected retire age ${s.age}`);
   console.log(pos,s.peakOvr,s.history.length,s.summary.grade);
 }
 for(const sc of world.SCENARIOS)summer(winter(create('ST',12,'PRO',sc.id)));
@@ -111,4 +112,57 @@ assert.equal(s.contract.yearsLeft,old.yearsLeft-1);
 s=create('LB',1);
 assert(budget(s).net>budget(s,{...s.staff,pr:1}).net);
 assert.deepEqual(summer(winter(s)),summer(winter(structuredClone(s))));
+
+// Pitch & Fate 2.0 checks: 16yo High School start, 1-button playFullSeason, FM dilemmas, hidden archetypes, living world
+{
+  const youth = create('ST', 77, 'PRO');
+  assert.equal(youth.age, 16);
+  assert.equal(world.LEAGUES[youth.clubs[youth.contract.clubId].leagueId].tier, 5);
+  assert.equal(youth.contract.wage, 0);
+  assert.equal(youth.archetypeDiscovered, false);
+  assert.ok(youth.growthArchetype);
+  assert.ok(youth.rival && youth.rival.name);
+  assert.deepEqual(sim.playFullSeason(youth), sim.playFullSeason(structuredClone(youth)));
+
+  let discoveredCount = 0;
+  let rareCount = 0;
+  for (let seed = 101; seed <= 112; seed++) {
+    let cur = create(positions[seed % positions.length], seed, 'PRO');
+    let seasons = 0;
+    while (cur.phase !== 'RETIRED' && seasons < 30) {
+      cur.trainingPreset = cur.fatigue > 58 ? 'RECOVERY' : seed % 2 === 0 ? 'INTENSE' : 'BALANCED';
+      cur = sim.playFullSeason(cur);
+      if (cur.phase === 'CLUTCH_MATCH') cur = play(cur);
+      if (cur.phase === 'CRISIS_EVENT') {
+        if (cur.activeCrisis?.category === 'RARE') rareCount++;
+        cur = sim.resolveCrisisOption(cur, cur.activeCrisis.options[0].id);
+      }
+      if (cur.phase === 'RETIRED') break;
+      assert.equal(cur.phase, 'SUMMER_WINDOW');
+      const rec = cur.history.at(-1);
+      assert.ok(rec.rivalSummary && rec.rivalSummary.length > 0);
+      for (const o of cur.pendingOffers) {
+        assert.ok(o.dilemmaTitle && o.dilemmaDetail, 'every offer must have FM dilemma intel');
+      }
+      const leagueTier = world.LEAGUES[cur.clubs[cur.contract.clubId].leagueId].tier;
+      if (leagueTier === 5 && cur.contract.yearsLeft === 0) {
+        assert.ok(cur.pendingOffers.length >= 1, 'graduating high schooler must have pro offers');
+      }
+      const offer = cur.pendingOffers.find((o) => !o.blockedByClub && (leagueTier === 5 || o.squadRole !== 'BENCH'));
+      if (offer && (leagueTier === 5 && cur.contract.yearsLeft === 0 || cur.ovr >= cur.clubs[cur.contract.clubId].avgOvr + 2)) {
+        cur = agree(sim.openNegotiationForOffer(cur, offer, false));
+      } else if (cur.contract.yearsLeft <= 0) {
+        if (leagueTier === 5) cur = agree(sim.openNegotiationForOffer(cur, cur.pendingOffers[0], false));
+        else cur = agree(sim.openRenewalNegotiation(cur));
+      } else {
+        cur = sim.stayAtCurrentClubSummer(cur);
+      }
+      seasons++;
+    }
+    assert.equal(cur.phase, 'RETIRED');
+    if (cur.archetypeDiscovered) discoveredCount++;
+  }
+  assert.ok(discoveredCount >= 6, `expected hidden archetypes discovered across 12 careers, got ${discoveredCount}`);
+  console.log('2.0 LOOP PASS', { discoveredCount, rareCount });
+}
 console.log('PASS');

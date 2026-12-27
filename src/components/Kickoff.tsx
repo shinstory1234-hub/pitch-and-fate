@@ -95,7 +95,7 @@ export function Kickoff({saved,week,onHall,onResume,onStart,onDraft}:Props) {
           }}>
           <div key={cover} className={styles.art} style={{backgroundImage:'url(/'+cover+'.webp)'}}/>
           <div className={styles.bio}>
-            <span>{resume?resume.clubs[resume.contract.clubId].name+'　'+resume.age+'세':'대한민국　18세'}</span>
+            <span>{resume?resume.clubs[resume.contract.clubId].name+'　'+resume.age+'세':'대한민국　16세 · 고교 유망주'}</span>
             <strong>{resume?.name??player.name}</strong>
             <p>{resume?POSITION_LABELS[resume.position]+'　OVR '+resume.ovr:player.line}</p>
           </div>

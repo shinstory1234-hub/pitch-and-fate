@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Award, Check, ChevronDown, Copy, Trophy } from 'lucide-react';
 import { CareerState } from '@/engine/types';
+import { ARCHETYPE_META } from '@/engine/livingWorld';
 import { POSITION_LABELS } from '@/engine/worldData';
 import { RadarChart } from './RadarChart';
 
@@ -49,6 +50,16 @@ export function RetiredSummaryView({ state, onStartNew }: RetiredSummaryViewProp
             <span className="badge badge-muted">
               {POSITION_LABELS[state.position]} ({state.position})
             </span>
+            {state.growthArchetype && (
+              <span className="badge badge-blue">
+                숨겨진 재능: {ARCHETYPE_META[state.growthArchetype].name}
+              </span>
+            )}
+            {state.nationalTeam && state.nationalTeam.caps > 0 && (
+              <span className="badge badge-green">
+                A매치 {state.nationalTeam.caps}경기 {state.nationalTeam.goals}골
+              </span>
+            )}
             {summary.nicknames.map((n) => (
               <span key={n} className="badge badge-gold">
                 {n}
