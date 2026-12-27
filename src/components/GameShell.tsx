@@ -3,6 +3,7 @@
 import { Plan, Midpoint, Scout, Review } from './CareerPlan';
 import { budget } from '@/engine/strategy';
 import React, { useState, useSyncExternalStore } from 'react';
+import { motion } from 'motion/react';
 import {
   Activity,
   AlertTriangle,
@@ -17,9 +18,11 @@ import {
 import { getEffectiveCompatibility } from '@/engine/eventsAndTransfers';
 import {
   acceptOfferImmediately,
+  advanceInkStory,
   advanceNegotiation,
   completeNegotiation,
   finishClutchMatch,
+  finishInkStory,
   handleWinterDecision,
   openNegotiationForOffer,
   openRenewalNegotiation,
@@ -59,7 +62,11 @@ import {
   getStatLabels,
   statsToArray,
 } from '@/engine/worldData';
+import { CareerGrowthChart } from './CareerGrowthChart';
+import { CountUpNum } from './CountUpNum';
+import { InkStoryView } from './InkStoryView';
 import { NegotiationView } from './NegotiationView';
+import { PixiHighlightPlayer } from './PixiHighlightPlayer';
 import { RadarChart } from './RadarChart';
 import { RetiredSummaryView } from './RetiredSummaryView';
 import { StartAndDraft, SportIcon } from './StartAndDraft';
@@ -535,6 +542,17 @@ export function GameShell() {
       );
     }
 
+    if (career.phase === 'CRISIS_EVENT' && career.activeInkStory) {
+      return (
+        <InkStoryView
+          story={career.activeInkStory}
+          seasonYear={career.seasonYear}
+          onChoose={(idx) => commitCareer(advanceInkStory(career, idx))}
+          onFinish={() => commitCareer(finishInkStory(career))}
+        />
+      );
+    }
+
     if (career.phase === 'CRISIS_EVENT' && career.activeCrisis) {
       const cr = career.activeCrisis;
       const isRare = cr.category === 'RARE';
@@ -808,7 +826,13 @@ export function GameShell() {
         <div className="stage-enter" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {/* Season Settlement Hero Card */}
           {latestSeason && (
-            <div className="sheet-elevated">
+            <motion.div
+              key={latestSeason.seasonYear}
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.32, ease: 'easeOut' }}
+              className="sheet-elevated"
+            >
               {/* Hidden Archetype Discovery Banner! */}
               {latestSeason.discoveryBanner && (
                 <div className="discovery-banner">
@@ -828,7 +852,8 @@ export function GameShell() {
                 <div>
                   <div className="section-kicker">{latestSeason.clubName} · 리그 {latestSeason.leagueFinish}위</div>
                   <div className="hero-ovr-big num">
-                    OVR {latestSeason.ovrStart} → {latestSeason.ovrEnd}
+                    OVR {latestSeason.ovrStart} →{' '}
+                    <CountUpNum from={latestSeason.ovrStart} to={latestSeason.ovrEnd} />
                     <span className={`hero-ovr-delta ${ovrDelta < 0 ? 'down' : ''}`}>
                       {ovrDelta >= 0 ? `+${ovrDelta}` : ovrDelta}
                     </span>
@@ -838,7 +863,7 @@ export function GameShell() {
                   <div style={{ textAlign: 'right' }}>
                     <div className="section-kicker">시장 몸값</div>
                     <div style={{ fontWeight: 780, fontSize: '1.1rem', color: '#1b64da' }} className="num">
-                      {mv}억{' '}
+                      <CountUpNum from={Math.max(0, mv - mvDelta)} to={mv} suffix="억" />{' '}
                       {mvDelta !== 0 && (
                         <span style={{ fontSize: '0.82rem', color: mvDelta > 0 ? '#1b64da' : '#d7374d' }}>
                           ({mvDelta > 0 ? `+${mvDelta}` : mvDelta}억)
@@ -897,6 +922,14 @@ export function GameShell() {
                 </div>
               </div>
 
+              {/* 60fps PixiJS FM-Classic 2D Top-Down Live Match Highlight Replay */}
+              {latestSeason.matchHighlight && (
+                <PixiHighlightPlayer
+                  highlight={latestSeason.matchHighlight}
+                  playerName={career.name}
+                />
+              )}
+
               {/* Living World Pulse: National Team & Rival Updates! */}
               {(latestSeason.nationalNote || latestSeason.rivalSummary) && (
                 <div className="world-pulse-list">
@@ -930,6 +963,18 @@ export function GameShell() {
                 </div>
               )}
 
+              {/* Apache ECharts Career Growth & Rival Trajectory */}
+              {career.history.length >= 2 && (
+                <div style={{ marginBottom: 14 }}>
+                  <CareerGrowthChart
+                    history={career.history}
+                    playerName={career.name}
+                    rivalName={career.rival?.name}
+                    height={210}
+                  />
+                </div>
+              )}
+
               <Review record={latestSeason} />
 
               {latestSeason.fanComments && latestSeason.fanComments.length > 0 && (
@@ -946,7 +991,7 @@ export function GameShell() {
                   ))}
                 </div>
               )}
-            </div>
+            </motion.div>
           )}
 
           {/* Summer Transfer & Next Season Action */}
@@ -1344,6 +1389,14 @@ export function GameShell() {
         </div>
       ) : (
         <>
+          <div style={{ marginBottom: 16 }}>
+            <CareerGrowthChart
+              history={career.history}
+              playerName={career.name}
+              rivalName={career.rival?.name}
+              height={250}
+            />
+          </div>
           <details className="more">
             <summary>시즌별 목표와 정산 내역 <ChevronDown size={16}/></summary>
             {career.history.slice().reverse().map(r=><div key={r.seasonYear}><strong>{r.seasonYear}　{r.clubName}</strong><Review record={r}/></div>)}

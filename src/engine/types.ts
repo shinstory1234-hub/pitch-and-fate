@@ -366,6 +366,35 @@ export interface Objective {
   reward: string;
   cost: string;
 }
+export interface MatchHighlight {
+  competition: string;
+  minute: number;
+  homeName: string;
+  awayName: string;
+  homeColor: string;
+  awayColor: string;
+  scoreFor: number;
+  scoreAgainst: number;
+  kind: 'GOAL' | 'ASSIST' | 'SAVE' | 'TACKLE';
+  title: string;
+  commentary: [string, string, string];
+  won: boolean;
+}
+
+export interface InkStorySession {
+  storyId: string;
+  title: string;
+  badge: string;
+  inkSourceKey: string;
+  inkStateJson: string;
+  paragraphs: string[];
+  choices: { index: number; text: string }[];
+  appliedEffects: string[];
+  completed: boolean;
+  targetClubId?: string;
+  newManagerName?: string;
+}
+
 export interface SeasonRecord {
   report?: {
     goal: Objective;
@@ -383,6 +412,7 @@ export interface SeasonRecord {
   leagueName: string;
   ovrStart: number;
   ovrEnd: number;
+  rivalOvr?: number;
   apps: number;
   starts: number;
   avgRating: number;
@@ -400,6 +430,7 @@ export interface SeasonRecord {
   rivalSummary?: string;
   nationalNote?: string;
   discoveryBanner?: string;
+  matchHighlight?: MatchHighlight;
 }
 
 export interface CoachDiagnostic {
@@ -485,6 +516,8 @@ export interface CareerState {
   injuryHistoryCount?: number;
   retirePostponed?: boolean;
   pendingDiscoveryBanner?: string;
+  activeInkStory?: InkStorySession;
+  pendingHighlight?: MatchHighlight;
   id: string;
   seed: number;
   seedLabel: string;

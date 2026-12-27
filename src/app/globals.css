@@ -430,5 +430,27 @@ progress::-webkit-progress-value {background:var(--blue)}
 
 .rare-event-kicker {display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:#fff4d6;color:#a15c00;font-size:12px;font-weight:800}
 
+/* PixiJS 2D 실시간 하이라이트 플레이어 */
+.highlight-card {background:#f7f9fc;border:1px solid #e5ecf5;border-radius:18px;padding:14px;margin:14px 0}
+.highlight-head {display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.highlight-kicker {display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:750;color:#1b64da}
+.highlight-title {font-size:15px;font-weight:740;color:#191f28;margin-top:2px}
+.highlight-score {font-size:12.5px;font-weight:720;color:#333d4b;background:white;padding:4px 9px;border-radius:8px;border:1px solid #e5e8eb}
+.pixi-pitch-host {width:100%;overflow:hidden;border-radius:14px;background:#17663b;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.highlight-commentary {margin-top:10px;padding:10px 13px;border-radius:12px;background:#191f28;color:#ffffff;font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:8px;line-height:1.45}
+.highlight-commentary.won {background:#134bb8}
+.highlight-live-dot {width:8px;height:8px;border-radius:50%;background:#38ef7d;flex-shrink:0}
+
+/* ECharts 커리어 성장 차트 */
+.chart-shell {background:#fafbfc;border:1px solid var(--border-subtle);border-radius:16px;padding:14px 14px 6px;margin:14px 0}
+
+/* InkJS 멀티비트 분기 스토리 */
+.ink-prose {display:grid;gap:10px}
+.ink-prose p {margin:0;font-size:15px;line-height:1.65;color:#191f28}
+.ink-prose .ink-past {color:var(--ink-secondary);font-size:14px}
+.ink-prose .ink-latest {background:#f2f7ff;padding:13px 15px;border-radius:14px;font-weight:560}
+.ink-choice {border:1px solid #e2eaf5;background:#fafcff}
+
+
 
 

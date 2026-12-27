@@ -8,8 +8,8 @@ import {
   advanceLivingWorld,
   calculateMarketValue,
   createInitialRival,
-  maybeGenerateHiddenRareEvent,
 } from './livingWorld';
+import { chooseInkStoryOption, maybeStartInkHiddenStory } from './inkStories';
 import {
   generateCrisisEvent,
   generateTransferOffers,
@@ -25,8 +25,10 @@ import {
   Difficulty,
   DraftCandidate,
   GameMode,
+  MatchHighlight,
   Position,
   PositionMetrics,
+  RareEventId,
   ScenarioId,
   SeasonRecord,
   SquadRole,
@@ -850,6 +852,62 @@ export function playFullSeason(state: CareerState): CareerState {
 
   const club = next.clubs[next.contract.clubId];
   const league = LEAGUES[club.leagueId];
+  next.pendingHighlight = undefined;
+
+  const makeHighlight = (opts: {
+    competition: string;
+    homeName: string;
+    awayName: string;
+    homeColor: string;
+    awayColor: string;
+    scoreFor: number;
+    scoreAgainst: number;
+    won: boolean;
+    title: string;
+  }): MatchHighlight => {
+    const kind: MatchHighlight['kind'] =
+      next.positionGroup === 'GK'
+        ? 'SAVE'
+        : next.positionGroup === 'DF'
+          ? 'TACKLE'
+          : next.positionGroup === 'MF'
+            ? 'ASSIST'
+            : 'GOAL';
+    const minute = rng.int(74, 92);
+    const commentary: [string, string, string] =
+      kind === 'GOAL'
+        ? [
+            `${minute}' 중원에서 수비 뒷공간으로 날카로운 스루패스가 찔러 들어갑니다!`,
+            `${next.name}, 수비수 한 명을 완벽히 따돌리고 골키퍼와 1대1!`,
+            opts.won
+              ? `골!! ${next.name}의 오른발 감아차기가 골문 구석에 꽂힙니다! (${opts.scoreFor}:${opts.scoreAgainst})`
+              : `아쉬운 슈팅이 골대를 살짝 비켜갑니다… 끝까지 투혼을 불태운 ${next.name}`,
+          ]
+        : kind === 'ASSIST'
+          ? [
+              `${minute}' ${next.name}이(가) 압박을 등지고 완벽한 턴으로 시야를 엽니다!`,
+              `수비 라인 사이를 단번에 가르는 킬러 침투 패스!`,
+              opts.won
+                ? `결승 어시스트!! 팀 동료가 완벽히 마무리하며 승부를 결정짓습니다! (${opts.scoreFor}:${opts.scoreAgainst})`
+                : `결정적 찬스를 만들어냈지만 아쉽게 골키퍼 선방에 막힙니다`,
+            ]
+          : kind === 'TACKLE'
+            ? [
+                `${minute}' 상대 공격수가 역습으로 페널티 박스 앞까지 치고 올라옵니다!`,
+                `${next.name}, 완벽한 타이밍의 슬라이딩 태클로 공만 깔끔하게 빼냅니다!`,
+                opts.won
+                  ? `철벽 수비! 실점 위기를 막아내며 ${opts.scoreFor}:${opts.scoreAgainst} 승리를 지켜냅니다!`
+                  : `끝까지 몸을 던진 수비! 경기장 팬들이 박수를 보냅니다`,
+              ]
+            : [
+                `${minute}' 상대의 강력한 중거리 감아차기가 골문 상단을 향해 날아옵니다!`,
+                `${next.name}, 동물적인 반사신경으로 몸을 끝까지 날립니다!`,
+                opts.won
+                  ? `슈퍼 세이브!! 손끝으로 쳐내며 팀의 ${opts.scoreFor}:${opts.scoreAgainst} 승리를 지켜냅니다!`
+                  : `연속 선방쇼! 끝까지 골문을 지킨 ${next.name}`,
+              ];
+    return { ...opts, minute, kind, commentary };
+  };
 
   // Resolve major finals directly from squad strength, player OVR, form & traits (NO probability-bar minigame!)
   if (sim2.apps > 0 && !sim2.injuryMsg) {
@@ -869,6 +927,17 @@ export function playFullSeason(state: CareerState): CareerState {
       const wonAG = teamPower + rng.int(-6, 8) >= 75;
       const scoreFor = wonAG ? rng.int(2, 3) : rng.int(0, 1);
       const scoreAgainst = wonAG ? rng.int(0, scoreFor - 1) : rng.int(scoreFor + 1, 3);
+      next.pendingHighlight = makeHighlight({
+        competition: '아시안게임 결승 한일전',
+        homeName: '대한민국 U23',
+        awayName: '일본 U23',
+        homeColor: '#e11d48',
+        awayColor: '#1d4ed8',
+        scoreFor,
+        scoreAgainst,
+        won: wonAG,
+        title: wonAG ? '아시안게임 결승 승리 · 병역 특례 확정!' : '아시안게임 결승전 결정적 순간',
+      });
       if (wonAG) {
         next.militaryStatus = 'EXEMPT';
         next.trophies.push(`${next.seasonYear} 아시안게임 금메달`);
@@ -909,9 +978,22 @@ export function playFullSeason(state: CareerState): CareerState {
         (c) => c.continentalCup === club.continentalCup && c.id !== club.id
       );
       const opp = topClubs.length > 0 ? rng.pick(topClubs) : club;
-      const myStrength = (club.avgOvr * 0.6 + next.ovr * 0.4) + bigGameBoost;
+      const myStrength = club.avgOvr * 0.6 + next.ovr * 0.4 + bigGameBoost;
       const wonCup = myStrength + rng.int(-7, 8) >= opp.avgOvr + 1;
+      const scoreFor = wonCup ? rng.int(2, 3) : rng.int(0, 1);
+      const scoreAgainst = wonCup ? rng.int(0, scoreFor - 1) : rng.int(scoreFor + 1, 3);
       next.cupResult = wonCup;
+      next.pendingHighlight = makeHighlight({
+        competition: `${cupName} 결승`,
+        homeName: club.name,
+        awayName: opp.name,
+        homeColor: club.primaryColor,
+        awayColor: opp.primaryColor,
+        scoreFor,
+        scoreAgainst,
+        won: wonCup,
+        title: wonCup ? `${cupName} 결승 우승 결정적 순간!` : `${cupName} 결승전 하이라이트`,
+      });
       if (wonCup) {
         next.streak = (next.streak ?? 0) + 1;
         next.reputation = clamp(next.reputation + 6, 10, 100);
@@ -923,10 +1005,9 @@ export function playFullSeason(state: CareerState): CareerState {
           seasonYear: next.seasonYear,
           phaseLabel: '결승',
           source: '유럽 특보',
-          headline: `🏆 ${next.name}, ${cupName} 결승 ${opp.name}전 승리! 빅이어를 들어올리다`,
+          headline: `🏆 ${next.name}, ${cupName} 결승 ${opp.name}전 승리(${scoreFor}:${scoreAgainst})! 트로피를 들어올리다`,
           tone: 'POSITIVE',
         });
-        // BIG_GAME_MONSTER hidden archetype discovery on big final win!
         if (next.growthArchetype === 'BIG_GAME_MONSTER') {
           next.hiddenPotential = Math.min(99, next.hiddenPotential + 1);
           const statCap = next.age < 24 ? 94 : 99;
@@ -943,7 +1024,7 @@ export function playFullSeason(state: CareerState): CareerState {
           seasonYear: next.seasonYear,
           phaseLabel: '결승',
           source: '매치데이 리포트',
-          headline: `${next.name}, ${cupName} 결승에서 ${opp.name}에 분패 (준우승)`,
+          headline: `${next.name}, ${cupName} 결승에서 ${opp.name}에 분패(${scoreFor}:${scoreAgainst})`,
           tone: 'NEUTRAL',
         });
       }
@@ -951,7 +1032,22 @@ export function playFullSeason(state: CareerState): CareerState {
 
     // 3. High School National Final showcase (age 17)
     if (league.tier === 5 && next.age === 17) {
+      const oppPool = Object.values(next.clubs).filter((c) => c.leagueId === 'kr_youth' && c.id !== club.id);
+      const opp = oppPool.length > 0 ? rng.pick(oppPool) : club;
       const wonHS = next.ovr + bigGameBoost + rng.int(-5, 7) >= 51;
+      const scoreFor = wonHS ? 2 : 1;
+      const scoreAgainst = wonHS ? 1 : 2;
+      next.pendingHighlight = makeHighlight({
+        competition: '전국 고교 선수권 결승',
+        homeName: club.name,
+        awayName: opp.name,
+        homeColor: club.primaryColor,
+        awayColor: opp.primaryColor,
+        scoreFor,
+        scoreAgainst,
+        won: wonHS,
+        title: wonHS ? '전국 고교 선수권 우승 결승골!' : '고교 결승전 스카우트 쇼케이스',
+      });
       if (wonHS) {
         next.trophies.push(`${next.seasonYear} 전국 고교 선수권 우승`);
         next.reputation = clamp(next.reputation + 5, 10, 100);
@@ -962,20 +1058,38 @@ export function playFullSeason(state: CareerState): CareerState {
       }
     }
 
-    // 4. Strong clutch season triggers BIG_GAME_MONSTER discovery naturally
+    // 4. Standout League Season Highlight (gives every exciting season a watchable 60fps 2D PixiJS replay!)
+    if (!next.pendingHighlight && (sim2.avgRating >= 6.95 || next.currentHalfMetrics.goals >= 8)) {
+      const sameLeague = Object.values(next.clubs).filter((c) => c.leagueId === club.leagueId && c.id !== club.id);
+      const opp = sameLeague.length > 0 ? rng.pick(sameLeague) : club;
+      const wonMatch = sim2.avgRating >= 6.85;
+      const scoreFor = wonMatch ? rng.int(2, 3) : 1;
+      const scoreAgainst = wonMatch ? rng.int(0, scoreFor - 1) : 2;
+      next.pendingHighlight = makeHighlight({
+        competition: `${league.name} 시즌 베스트 매치`,
+        homeName: club.name,
+        awayName: opp.name,
+        homeColor: club.primaryColor,
+        awayColor: opp.primaryColor,
+        scoreFor,
+        scoreAgainst,
+        won: wonMatch,
+        title: `${next.seasonYear} 시즌 하이라이트 vs ${opp.name}`,
+      });
+    }
+
+    // 5. Strong clutch season triggers BIG_GAME_MONSTER discovery naturally
     if (next.growthArchetype === 'BIG_GAME_MONSTER' && sim2.avgRating >= 7.5 && next.age >= 19) {
       next.hiddenPotential = Math.min(99, next.hiddenPotential + 1);
       discoverArchetype(next);
     }
   }
 
-  // Only pause for genuine Conditional Hidden Rare Events (100% deterministic narrative choices, zero probability bars!)
-  const rareEvent = maybeGenerateHiddenRareEvent(next, rng);
-  if (rareEvent) {
-    if (rareEvent.rareEventId) {
-      next.triggeredRareEvents = [...(next.triggeredRareEvents ?? []), rareEvent.rareEventId];
-    }
-    next.activeCrisis = rareEvent;
+  // Only pause for genuine Conditional InkJS Hidden Stories (multi-beat branching narrative, ZERO probability bars!)
+  const inkStory = maybeStartInkHiddenStory(next, rng);
+  if (inkStory) {
+    next.triggeredRareEvents = [...(next.triggeredRareEvents ?? []), inkStory.storyId as RareEventId];
+    next.activeInkStory = inkStory;
     next.phase = 'CRISIS_EVENT';
     next.rngState = rng.state;
     next.diagnostics = computeDiagnostics(next);
@@ -983,6 +1097,22 @@ export function playFullSeason(state: CareerState): CareerState {
   }
 
   // Straight to explosive single-screen Season Recap & Offers in ONE click!
+  return finalizeSeason(next, rng);
+}
+
+export function advanceInkStory(state: CareerState, choiceIndex: number): CareerState {
+  const next = structuredClone(state);
+  if (!next.activeInkStory) return next;
+  const { session } = chooseInkStoryOption(next, choiceIndex);
+  next.activeInkStory = session;
+  next.diagnostics = computeDiagnostics(next);
+  return next;
+}
+
+export function finishInkStory(state: CareerState): CareerState {
+  const next = structuredClone(state);
+  const rng = new SeededRng(next.rngState);
+  next.activeInkStory = undefined;
   return finalizeSeason(next, rng);
 }
 
@@ -1690,6 +1820,7 @@ function finalizeSeason(state: CareerState, rng: SeededRng): CareerState {
     leagueName: league.name,
     ovrStart: next.seasonOvrStart,
     ovrEnd: next.ovr,
+    rivalOvr: next.rival?.ovr,
     apps: totalApps,
     starts: next.currentHalfStarts,
     avgRating,
@@ -1705,8 +1836,10 @@ function finalizeSeason(state: CareerState, rng: SeededRng): CareerState {
     rivalSummary: worldUpdate.rivalSummary,
     nationalNote: worldUpdate.nationalNote,
     discoveryBanner: next.pendingDiscoveryBanner,
+    matchHighlight: next.pendingHighlight,
   };
   next.pendingDiscoveryBanner = undefined;
+  next.pendingHighlight = undefined;
   const seasonReaction = generateSeasonReactions(next, record, statsDelta, rng);
   record.headline = seasonReaction.headline;
   record.fanComments = seasonReaction.comments;

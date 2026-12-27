@@ -126,6 +126,8 @@ assert.deepEqual(summer(winter(s)),summer(winter(structuredClone(s))));
 
   let discoveredCount = 0;
   let rareCount = 0;
+  let inkStoryCount = 0;
+  let highlightCount = 0;
   for (let seed = 101; seed <= 112; seed++) {
     let cur = create(positions[seed % positions.length], seed, 'PRO');
     let seasons = 0;
@@ -134,14 +136,31 @@ assert.deepEqual(summer(winter(s)),summer(winter(structuredClone(s))));
       cur = sim.playFullSeason(cur);
       assert.notEqual(cur.phase, 'CLUTCH_MATCH', 'playFullSeason must never force probability-bar CLUTCH_MATCH');
       if (cur.phase === 'CRISIS_EVENT') {
-        assert.equal(cur.activeCrisis?.category, 'RARE', 'playFullSeason should only pause for deterministic RARE hidden events');
-        rareCount++;
-        cur = sim.resolveCrisisOption(cur, cur.activeCrisis.options[0].id);
+        if (cur.activeInkStory) {
+          inkStoryCount++;
+          let guard = 0;
+          while (cur.activeInkStory && !cur.activeInkStory.completed && guard < 10) {
+            assert.ok(cur.activeInkStory.choices.length > 0, 'active ink story must have choices before completion');
+            cur = sim.advanceInkStory(cur, 0);
+            guard++;
+          }
+          assert.equal(cur.activeInkStory?.completed, true, 'ink story should complete cleanly');
+          cur = sim.finishInkStory(cur);
+        } else {
+          assert.equal(cur.activeCrisis?.category, 'RARE', 'playFullSeason should only pause for deterministic RARE/InkJS hidden events');
+          rareCount++;
+          cur = sim.resolveCrisisOption(cur, cur.activeCrisis.options[0].id);
+        }
       }
       if (cur.phase === 'RETIRED') break;
       assert.equal(cur.phase, 'SUMMER_WINDOW');
       const rec = cur.history.at(-1);
       assert.ok(rec.rivalSummary && rec.rivalSummary.length > 0);
+      assert.equal(typeof rec.rivalOvr, 'number', 'SeasonRecord must track rivalOvr for ECharts');
+      if (rec.matchHighlight) {
+        assert.equal(rec.matchHighlight.commentary.length, 3);
+        highlightCount++;
+      }
       for (const o of cur.pendingOffers) {
         assert.ok(o.dilemmaTitle && o.dilemmaDetail, 'every offer must have FM dilemma intel');
       }
@@ -164,6 +183,8 @@ assert.deepEqual(summer(winter(s)),summer(winter(structuredClone(s))));
     if (cur.archetypeDiscovered) discoveredCount++;
   }
   assert.ok(discoveredCount >= 6, `expected hidden archetypes discovered across 12 careers, got ${discoveredCount}`);
-  console.log('2.0 LOOP PASS', { discoveredCount, rareCount });
+  assert.ok(inkStoryCount > 0, `expected InkJS hidden stories to trigger across 12 careers, got ${inkStoryCount}`);
+  assert.ok(highlightCount > 0, `expected PixiJS match highlights to be generated across 12 careers, got ${highlightCount}`);
+  console.log('2.5 LOOP PASS', { discoveredCount, rareCount, inkStoryCount, highlightCount });
 }
 console.log('PASS');

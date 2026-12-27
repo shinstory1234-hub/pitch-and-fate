@@ -5,6 +5,7 @@ import { Award, Check, ChevronDown, Copy, Trophy } from 'lucide-react';
 import { CareerState } from '@/engine/types';
 import { ARCHETYPE_META } from '@/engine/livingWorld';
 import { POSITION_LABELS } from '@/engine/worldData';
+import { CareerGrowthChart } from './CareerGrowthChart';
 import { RadarChart } from './RadarChart';
 
 interface RetiredSummaryViewProps {
@@ -141,6 +142,18 @@ export function RetiredSummaryView({ state, onStartNew }: RetiredSummaryViewProp
           <RadarChart position={state.position} stats={state.stats} size={255} />
         </div>
       </div>
+
+      {/* Full Career Growth & Rival Trajectory Chart */}
+      {state.history.length >= 2 && (
+        <div className="sheet-elevated" style={{ marginBottom: 20 }}>
+          <CareerGrowthChart
+            history={state.history}
+            playerName={state.name}
+            rivalName={state.rival?.name}
+            height={260}
+          />
+        </div>
+      )}
 
       {/* Trophy Cabinet & Personal Awards */}
       <div className="form-grid-2" style={{ marginBottom: 22 }}>
