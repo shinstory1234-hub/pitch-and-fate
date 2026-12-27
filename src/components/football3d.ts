@@ -113,7 +113,7 @@ function grass() {
   });
 }
 
-function stadium(data:Extract<SceneData,{kind:'pitch'}>,live=false) {
+function stadium(data:Extract<SceneData,{kind:'pitch'}>,live=false,manager=false) {
   const ground=new T.Group();
   const rigs=new Map<string,{root:T.Group;body:T.Group;legs:T.Group[];arms:T.Group[]}>();
 
@@ -216,6 +216,10 @@ function stadium(data:Extract<SceneData,{kind:'pitch'}>,live=false) {
       ballMesh.scale.setScalar(.39);ballMesh.position.y=.41;obj.add(ballMesh);
       matchBallObject=obj;
       continue;
+    }
+    if(manager){
+      const disc=new T.Mesh(new T.RingGeometry(.48,.69,18),new T.MeshBasicMaterial({color:i%11===0?'#ffd02f':i<11?'#0871ff':data.away}));
+      disc.rotation.x=-Math.PI/2;disc.position.y=.03;root.add(disc);continue;
     }
     const enemy=d.kind==='ENEMY';
     const shirt=d.label==='GK'?'#ed8c21':enemy?kit:data.team;
@@ -496,69 +500,93 @@ export function liveStadium(canvas:HTMLCanvasElement,team:string,away:string,def
   return {draw,dispose};
 }
 
-// The manager broadcast uses one draw call per body geometry for the
-// entire squad. Static turf and stands use the same world coordinates.
+import model from '@/season/player.json';
+import type {Shot,Camera} from '@/season/motion';
+
+// One draw call per joint/material across all players. The Blender rig uses
+// hip and knee pivots and a 24-frame gait sampled by distance, not time.
 export function broadcast(canvas:HTMLCanvasElement,team:string,away:string){
-  const ctx=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'low-power'});
-  if(!ctx)throw new Error('No WebGL');
-  const renderer=new T.WebGLRenderer({canvas,context:ctx,antialias:true});
-  const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.1,180);
-  scene.background=new T.Color('#162841');
-  const dots:MatchPitchDot[]=Array.from({length:22},(_,i)=>({
-    id:String(i),kind:i===0?'PLAYER':i<11?'ALLY':'ENEMY',x:50,y:50,label:i%11===0?'GK':''
-  }));
-  dots.push({id:'ball',kind:'BALL',x:50,y:50});
-  const {ground,rigs}=stadium({kind:'pitch',wide:false,team,away,dots},true);
-  const light=new T.DirectionalLight('#fff7de',2.1);
-  light.position.set(-5,10,4);
-  scene.add(ground,light,new T.HemisphereLight('#edf4ff','#b0c0ba',1.98));
-  const groups=new Map<T.BufferGeometry,T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>[]>();
-  const models=Array.from(rigs.values());
-  models.slice(0,22).forEach(({body})=>{
-    body.traverse(part=>{
-      if(part instanceof T.Mesh){
-        if(!groups.has(part.geometry))groups.set(part.geometry,[]);
-        groups.get(part.geometry)!.push(part);part.visible=false;
-      }
-    });
+ const ctx=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'low-power'});
+ if(!ctx)throw new Error('No WebGL');
+ const renderer=new T.WebGLRenderer({canvas,context:ctx,antialias:true});
+ const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.1,180);
+ scene.background=new T.Color('#142642');
+ const dots:MatchPitchDot[]=Array.from({length:22},(_,i)=>({
+   id:String(i),kind:i===0?'PLAYER':i<11?'ALLY':'ENEMY',x:50,y:50,label:''
+ }));
+ dots.push({id:'ball',kind:'BALL',x:50,y:50});
+ const {ground,rigs}=stadium({kind:'pitch',wide:false,team,away,dots},true,true);
+ const light=new T.DirectionalLight('#fff7e4',2.1);
+ light.position.set(-5,10,4);
+ scene.add(ground,light,new T.HemisphereLight('#edf4ff','#b0c0ba',2.1));
+ const focus=new T.Mesh(new T.RingGeometry(.73,.86,32),new T.MeshBasicMaterial({color:0xffeb6c,side:T.DoubleSide}));
+ focus.rotation.x=-Math.PI/2;scene.add(focus);
+ const bodies=Array.from(rigs.values());
+ const joints=bodies.slice(0,22).map(({body})=>{
+   const map:Record<string,T.Object3D>={body};
+   for(const side of ['L','R']){
+     const arm=new T.Group(),leg=new T.Group(),shin=new T.Group();
+     arm.position.y=1.49;leg.position.y=.88;shin.position.y=-.38;
+     leg.add(shin);body.add(arm,leg);
+     map['arm'+side]=arm;map['leg'+side]=leg;map['shin'+side]=shin;
+   }
+   return map;
+ });
+ const material=new T.MeshLambertMaterial();
+ const batches=Object.entries(model.parts).map(([key,[vertices,indices]])=>{
+   const [joint,paint]=key.split('/');
+   const geo=new T.BufferGeometry();
+   geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+   geo.setIndex(indices);geo.computeVertexNormals();
+   const mesh=new T.InstancedMesh(geo,material,22);
+   for(let i=0;i<22;i++){
+    const palette:Record<string,string>={shirt:i%11===0?'#ffb118':i<11?team:away,
+     skin:['#edb885','#9a5f42','#f3c190','#c48356'][i%4],hair:['#1e1920','#43291d','#1b1722'][i%3],
+     shorts:i<11?'#f9fbff':'#192536',boot:'#131e32',trim:'#fffdf6'};
+    mesh.setColorAt(i,new T.Color(palette[paint]));
+   }
+   mesh.frustumCulled=false;scene.add(mesh);
+   return {mesh,nodes:joints.map(map=>map[joint])};
+ });
+ const gait=(i:number,t:number)=>{
+   const a=model.gait[i],k=Math.floor(t)%24;
+   return T.MathUtils.lerp(a[k],a[(k+1)%24],t%1);
+ };
+ let lastWidth=0;
+ function draw(f:Shot,c:Camera){
+  const w=Math.min(1395,Math.round(canvas.clientWidth*Math.min(2,devicePixelRatio)));
+  if(!w)return;
+  if(lastWidth!==w){renderer.setSize(w,Math.round(w/1.55),false);lastWidth=w}
+  const {cx,cz,sin,width}=c;
+  cam.position.set(cx,80*sin,cz+80*Math.sqrt(1-sin*sin));cam.lookAt(cx,0,cz);
+  cam.right=width/2;cam.left=-cam.right;cam.top=cam.right/1.55;cam.bottom=-cam.top;cam.updateProjectionMatrix();
+  focus.visible=f.owner>=0;
+  if(focus.visible)focus.position.set(f.bodies[f.owner].x,.042,f.bodies[f.owner].z);
+  f.bodies.forEach((a,i)=>{
+   const {root,body}=bodies[i],map=joints[i];
+   root.position.set(a.x,0,a.z);
+   root.scale.setScalar(1.09);
+   const speed=Math.min(1,Math.hypot(a.vx,a.vz)/3.4);
+   const phase=a.stride*24/(Math.PI*2);
+   body.rotation.set(.13*speed+a.dive*1.06,a.face,0,'XYZ');
+   body.position.y=.07*speed*Math.abs(Math.sin(a.stride))+.34*Math.abs(a.dive);
+   for(const side of ['L','R']){
+     const t=phase+(side==='R'?12:0);
+     map['leg'+side].rotation.x=gait(0,t)*speed-(side==='R'?1.46*Math.sin(a.kick/.33*Math.PI):0);
+     map['shin'+side].rotation.x=gait(1,t)*speed;
+     map['arm'+side].rotation.x=gait(2,t)*speed;
+     map['arm'+side].rotation.z=(side==='L'?-1:1)*(.1+Math.abs(a.dive)*1.26+(i%11===0?.34:0));
+   }
+   root.updateMatrixWorld(true);
   });
-  const batches=Array.from(groups,([geometry,parts])=>{
-    const set=new T.InstancedMesh(geometry,new T.MeshLambertMaterial(),parts.length);
-    parts.forEach((mesh,i)=>set.setColorAt(i,mesh.material.color));
-    set.frustumCulled=false;
-    scene.add(set);return {parts,set};
-  });
-  let lastWidth=0;
-  function draw(f:import('@/season/motion').Shot){
-    const w=Math.min(1320,Math.round(canvas.clientWidth*Math.min(2,devicePixelRatio)));
-    if(!w)return;
-    if(lastWidth!==w){renderer.setSize(w,Math.round(w/1.55),false);lastWidth=w}
-    const sin=.74,cos=Math.sqrt(1-sin*sin);
-    cam.position.set(f.cx,80*sin,80*cos);cam.lookAt(f.cx,0,0);
-    cam.right=f.width/2;cam.left=-cam.right;cam.top=cam.right/1.55;cam.bottom=-cam.top;
-    cam.updateProjectionMatrix();
-    models.forEach(({root,body,legs,arms},i)=>{
-      const ball=i===22;
-      const a=ball?f.ball:f.bodies[i];
-      root.position.set(a.x,0,a.z);
-      root.scale.setScalar(ball?1.12:.97);
-      body.rotation.set(a.dive*.95,a.angle,0,'XYZ');
-      body.position.y=a.y+Math.abs(a.dive)*.28;
-      if(ball)body.children[0].rotation.z=-a.x*2;
-      legs.forEach((part,j)=>{
-        part.rotation.x=(j?1:-1)*a.step*.59-(j?a.kick*1.2:0);
-        arms[j].rotation.x=(j?-1:1)*a.step*.45;
-        arms[j].rotation.z=(j?1:-1)*(i%11===0?.6+Math.abs(a.dive)*.65:.18);
-      });
-      root.updateMatrixWorld(true);
-    });
-    for(const {parts,set} of batches){
-      parts.forEach((mesh,i)=>set.setMatrixAt(i,mesh.matrixWorld));set.instanceMatrix.needsUpdate=true;
-    }
-    renderer.render(scene,cam);
+  const ball=bodies[22];
+  ball.root.position.set(f.ball.x,0,f.ball.z);ball.body.position.y=f.ball.y-.15;
+  ball.body.rotation.z=-f.ball.x*2;ball.body.position.y+=.05;
+  for(const {mesh,nodes} of batches){
+    nodes.forEach((part,i)=>mesh.setMatrixAt(i,part.matrixWorld));
+    mesh.instanceMatrix.needsUpdate=true;
   }
-  function dispose(){
-    release(scene);renderer.dispose();if(!ctx?.isContextLost())renderer.forceContextLoss();
-  }
-  return {draw,dispose};
+  renderer.render(scene,cam);
+ }
+ return {draw,dispose(){release(scene);renderer.dispose();if(!ctx?.isContextLost())renderer.forceContextLoss()}};
 }

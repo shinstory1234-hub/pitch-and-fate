@@ -1,200 +1,762 @@
-import {finish,styles,limit,roll,skill,names,strength,type Game,type Match} from './league';
+import type Rapier from '@dimforge/rapier3d-compat';
+import {
+  finish,
+  styles,
+  limit,
+  skill,
+  names,
+  strength,
+  type Game,
+  type Match,
+  type Player,
+} from './league';
+export const plans = { attack: '공격', balanced: '균형', protect: '수비' };
+export const minute = (n: number) => (n > 90 ? '90+' + (n - 90) : String(n));
+export function preview(g: Game) {
+  const o =
+    g.clubs[
+      g.live?.opp ?? g.fixtures[g.round].find((pair) => pair.includes(0))!.find((id) => id !== 0)!
+    ];
+  const wings = Math.round((o.players[8].pace + o.players[10].pace) / 2);
+  return {
+    name: names[o.id],
+    system: styles[(o.id + g.year - 1) % 4],
+    strength: strength(o),
+    scout:
+      wings > o.players[9].power
+        ? '양쪽 측면이 빠른 팀이에요. 발 빠른 풀백을 선발로 넣어보세요.'
+        : '중앙 공격수가 강해요. 경합이 좋은 센터백을 준비하세요.',
+  };
+}
 
-export const lanes=['왼쪽','중앙','오른쪽'];
-export const plans={attack:'공격 우선',balanced:'균형',protect:'수비 우선'};
-export type Order={title:string;hint:string;who:number};
-export type Clip={at:number;phase:Match['phase'];lane:number;from:number;end:'break'|'goal'|'save'|'block'|'wide';text:string;choice:number;goal:boolean;aim?:number;opp:number;gap:number;cover:number;box:number;runner:number;strike:number};
-export const minute=(n:number)=>n>90?'90+'+(n-90):String(n);
-const backs=[1,2,4];
-const forwards=[8,9,10];
-
-export function read(g:Game){
-  const m=g.live!;
-  const team=g.clubs[0].players,opp=g.clubs[m.opp].players,at=m.minutes[m.index];
-  const rng=roll(g.seed,g.year,g.round,m.index,'pattern');
-  const intro=g.year===1&&!g.round&&m.index===0&&m.phase==='attack';
-  const system=(m.opp+g.year-1)%4;
-  const opening=intro?0:rng.int(0,2);
-  const gap=opening===m.last?(opening+1)%3:opening;
-  const cover=m.last!==-1?m.last:(gap+(rng.chance(.5)?1:2))%3;
-  const look=rng.int(0,2);
-  const box=g.year===1&&!g.round&&m.index===0&&!m.corner?1:look===m.lastFinish?(look+1)%3:look;
-  const runner=forwards[m.lane]??8;
-  const strike=runner===9?10:9;
-  const danger=m.counter?Math.max(0,m.last):system===2?rng.pick([0,2]):system===3&&rng.chance(.66)?1:rng.int(0,2);
-  const pressure=m.phase==='defend';
-  const defending=team[backs[danger]],attacker=opp[forwards[danger]];
-  let title='',hint='';
-  let orders:Order[]=[];
-  if(m.phase==='attack'){
-    const space=team[forwards[gap]];
-    title=intro?'동점골이 필요합니다':m.counter?'공을 뺏었습니다':gap===1?'센터백 사이가 벌어졌습니다':lanes[gap]+' 측면이 비었습니다';
-    hint=intro?'상대 풀백이 올라갔어요. 왼쪽 '+space.name+'의 속도를 살려보세요.':
-      m.counter?'상대 수비가 돌아오기 전에 '+lanes[gap]+'으로 공을 보낼 수 있어요.':
-      m.last!==-1?'상대가 직전 공격을 의식해 '+lanes[cover]+'에 붙었어요. '+space.name+' 쪽에 공간이 보여요.':
-      '상대가 '+lanes[cover]+'에 몰렸어요. '+space.name+' 쪽에 공간이 보여요.';
-    if(!intro&&!m.counter){
-      if(system===0)hint='상대가 높이 압박합니다. 패스를 뺏기면 곧바로 역습이에요.';
-      if(system===1)hint='두 줄 수비가 박스 앞까지 내려왔어요. 중앙보다 측면에 공간이 많습니다.';
-      if(system===3)hint='상대가 중원을 장악했어요. '+team[7].name+'의 연계가 중요합니다.';
-      if(m.last>=0&&system!==2)hint+=' '+lanes[cover]+'에 견제가 붙었어요.';
+export type Point = { x: number; z: number };
+export type Unit = Point & {
+  vx: number;
+  vz: number;
+  face: number;
+  stride: number;
+  kick: number;
+  dive: number;
+};
+type Ball = Point & { y: number; vx: number; vy: number; vz: number };
+export type Order = 'through' | 'carry' | 'shoot' | 'press' | 'tackle' | 'hold' | 'pass';
+export type Field = {
+  awaiting?: boolean;
+  coach?: boolean;
+  rate?: number;
+  openingSide?: number;
+  units: Unit[];
+  ball: Ball;
+  clock: number;
+  ticks: number;
+  seed: number;
+  owner: number;
+  last: number;
+  target: number;
+  assist: number;
+  action: 'pass' | 'shot' | 'feet';
+  flight: number;
+  thinking: number;
+  held: number;
+  challenge: number;
+  press: number;
+  marker: number;
+  run: number;
+  runZ: number;
+  flank: number;
+  pause: number;
+  restart: number;
+  message: string;
+  possession: number[];
+  passes: number[];
+  tackles: number[];
+  saves: number[];
+};
+export const DT = 1 / 30;
+const home = (i: number) => i < 11;
+const dir = (i: number) => (home(i) ? 1 : -1);
+const start = (i: number) => (home(i) ? 0 : 11);
+const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
+const bound = (v: number, a: number) => limit(v, -a, a);
+const shape = [
+  [-22.6, 0],
+  [-10, -11],
+  [-13, -4],
+  [-13, 4],
+  [-10, 11],
+  [-6, 0],
+  [-3, -6],
+  [-1.6, 3],
+  [-2, -10],
+  [-0.4, 0],
+  [-2, 10],
+];
+function formation(side: number, open: boolean) {
+  return Array.from({ length: 22 }, (_, i) => {
+    const index = i % 11;
+    const z = open && i === 8 ? -8.4 : open && i === 13 ? -1.2 : shape[index][1];
+    let x = shape[index][0];
+    x *= dir(i);
+    if (index !== 0 && open) {
+      x = home(i)
+        ? [-22, -1, -5, -5, -1, 1, 4, 6, 11, 12, 9][i]
+        : [22, 3, 15, 15, 13, 11, 8, 5, -4, -5, -4][index];
+      if (side === 11) x *= -1;
     }
-    orders=forwards.map((i,lane)=>{
-      const p=team[i],b=opp[backs[lane]],k=lane===1?'touch':'pace';
-      const edge=skill(p,k,m)-skill(b,'pace');
-      return {title:lane===1?'중앙 원투패스':lanes[lane]+' 뒷공간',who:i,hint:p.name+'  '+(lane===1?'연계':'속도')+' '+skill(p,k,m)+'  /  '+(lane===cover?'집중 견제':lane===gap?'노마크':edge>=4?'경합 우세':'경합 주의')};
-    });
-  }else if(pressure){
-    title=m.counter?'역습을 허용했습니다':lanes[danger]+'에서 수비가 밀립니다';
-    hint=m.counter?'공격에 나선 '+lanes[danger]+' 뒤가 비었어요. 상대가 곧바로 달려들어요.':
-      danger===1?'상대가 중앙에 숫자를 늘렸어요. 우리 수비형 미드필더가 내려오면 슛 각도를 좁힐 수 있어요.':
-      '상대 '+attacker.name+' 속도 '+skill(attacker,'pace')+'. '+defending.name+'의 현재 속도는 '+skill(defending,'pace',m)+'예요.';
-    if(m.pressure>0)hint='방금 협력 수비로 비워 둔 자리에 상대가 들어와요. '+team[5].name+' 체력 '+Math.round(team[5].energy)+'.';
-    orders=[
-      {title:'앞에서 끊기',hint:'공을 뺏으면 바로 역습, 실패하면 일대일',who:backs[danger]},
-      {title:'두 명이 협력 수비',hint:m.pressure?'상대가 빈자리 공략 중':team[5].name+' 합류, 두 선수 체력 추가 소모',who:5},
-      {title:'박스 안을 지키기',hint:'체력을 아끼고 중거리 슛 허용',who:0},
-    ];
-  }else if(m.corner){
-    title='코너킥 기회';
-    hint=['상대가 앞쪽에 몰렸습니다. 장신 센터백이 뒤쪽으로 돌아갑니다.','앞쪽 골대 수비가 한 발 늦었어요. 공격수가 먼저 들어갈 수 있어요.','골문 앞에 수비가 전부 내려왔어요. 박스 밖에 공간이 있습니다.'][box];
-    orders=[{title:'가까운 쪽으로 낮게',who:9},{title:'먼 쪽으로 높게',who:2},{title:'박스 밖 중거리',who:7}].map(o=>({...o,hint:team[o.who].name+'  경합 '+skill(team[o.who],'power',m)}));
-  }else{
-    const p=team[runner],target=team[strike];
-    title=p.name+', 페널티 박스 진입';
-    hint=box===0?'골키퍼가 니어 포스트 쪽으로 쏠렸어요. 반대편에서 '+target.name+' 선수가 들어옵니다.':
-      box===1?'수비가 패스 길을 막으려고 빠집니다. 슛 각도가 열렸어요.':'골키퍼가 먼저 나왔어요. 뒤에서 '+team[7].name+' 선수가 따라붙습니다.';
-    orders=[
-      {title:'직접 슈팅',hint:p.name+'  결정력 '+skill(p,'power',m)+'　타이밍 조작',who:runner},
-      {title:'반대편에 낮은 크로스',hint:target.name+'  결정력 '+skill(target,'power',m),who:strike},
-      {title:'뒤로 컷백',hint:team[7].name+'  중거리 '+skill(team[7],'power',m),who:7},
-    ];
+    if (!open && index === 9 && start(i) !== side) x = -5 * dir(i);
+    return { x, z, vx: 0, vz: 0, face: (dir(i) * Math.PI) / 2, stride: 0, kick: 0, dive: 0 };
+  });
+}
+export function initial(g: Game): Field {
+  const m = g.live!;
+  const at = m.minutes[m.index] ?? 1;
+  const open = (g.year === 1 && g.round === 0) || m.index > 0 || m.phase === 'box';
+  const side = m.phase === 'defend' ? 11 : 0;
+  const units = formation(side, open && side === 0);
+  const owner = side + (m.phase === 'box' ? 8 + Math.max(0, m.lane) : open && side === 0 ? 7 : 9);
+  if (m.phase === 'box') units[owner].x = 17;
+  const a = units[owner];
+  const clock = open ? limit(at, 0, 91.5) : 0;
+  return {
+    units,
+    openingSide: side,
+    ball: { x: a.x + 0.62 * dir(owner), y: 0.19, z: a.z, vx: 0, vy: 0, vz: 0 },
+    clock,
+    ticks: 0,
+    seed: (g.seed ^ (g.year * 1777) ^ (g.round * 7129)) >>> 0,
+    owner,
+    last: owner,
+    target: -1,
+    assist: -1,
+    action: 'feet',
+    flight: 0,
+    thinking: 1.35,
+    held: 0,
+    challenge: 0,
+    press: 0,
+    marker: -1,
+    run: 0,
+    runZ: 0,
+    flank: 0,
+    pause: 0,
+    restart: -1,
+    message:
+      open && clock === 72 && side === 0
+        ? '왼쪽 ' + g.clubs[0].players[8].name + ' 앞에 공간이 열렸어요'
+        : open
+          ? '경기를 이어서 진행합니다'
+          : '센터 서클에서 시작합니다',
+    possession: [0, 0],
+    passes: [0, 0],
+    tackles: [0, 0],
+    saves: [0, 0],
+  };
+}
+export function timeOf(f: Field) {
+  return Math.max(1, Math.floor(f.clock));
+}
+export function sideOf(f: Field) {
+  return home(f.owner < 0 ? f.last : f.owner);
+}
+export function describe(g: Game, i: number) {
+  return g.clubs[home(i) ? 0 : g.live!.opp].players[i % 11].name;
+}
+
+// Rapier owns free flight. Players receive the ball and tackle using their
+// reach and facing. A controlled ball follows the player's leading foot.
+export class MatchEngine {
+  readonly m: Match;
+  readonly f: Field;
+  readonly team: Player[];
+  readonly world: Rapier.World;
+  readonly body: Rapier.RigidBody;
+  readonly style: number;
+  ended = false;
+  constructor(
+    readonly g: Game,
+    R: typeof Rapier,
+  ) {
+    this.m = g.live!;
+    const m = this.m;
+    this.f = m.field ??= initial(g);
+    this.team = [...g.clubs[0].players.slice(0, 11), ...g.clubs[m.opp].players.slice(0, 11)];
+    this.style = (m.opp + g.year - 1) % 4;
+    m.phase = 'attack';
+    m.index = 0;
+    m.minutes = [timeOf(this.f)];
+    this.world = new R.World({ x: 0, y: -9.81, z: 0 });
+    this.world.timestep = DT;
+    const wall = (x: number, y: number, z: number, w: number, h: number, d: number) => {
+      this.world.createCollider(
+        R.ColliderDesc.cuboid(w, h, d).setTranslation(x, y, z).setRestitution(0.58).setFriction(0.43),
+      );
+    };
+    wall(0, -0.5, 0, 31, 0.5, 20);
+    for (const s of [-1, 1]) {
+      for (const post of [-2.5, 2.5]) wall(s * 24, 0.92, post, 0.056, 0.92, 0.056);
+      wall(s * 24, 1.84, 0, 0.056, 0.055, 2.55);
+    }
+    const b = this.f.ball;
+    this.body = this.world.createRigidBody(
+      R.RigidBodyDesc.dynamic()
+        .setTranslation(b.x, b.y, b.z)
+        .setLinvel(b.vx, b.vy, b.vz)
+        .setLinearDamping(0.16)
+        .setCcdEnabled(true)
+        .setCanSleep(false),
+    );
+    this.world.createCollider(
+      R.ColliderDesc.ball(0.17).setRestitution(0.47).setFriction(0.54),
+      this.body,
+    );
   }
-  return {system,at,gap,cover,box,danger,runner,strike,intro,title,hint,orders};
-}
-// Coordinates are percentages of the full tracking area, including the two margins.
-export function shooting(g:Game){
-  const m=g.live!, {box,runner}=read(g);
-  const player=g.clubs[0].players[runner];
-  const keeper=g.clubs[m.opp].players[0];
-  const power=skill(player,'power',m)+(player.trait===2?6:0);
-  const opening=box===1?15:box===0?10:7;
-  const width=limit(opening+(power-keeper.power)*.22-g.level*2-(m.lastFinish===0?5:0),4,21);
-  const left=box===1||m.lane===2;
-  const right=box===1||m.lane!==2;
-  const ranges:number[][]=[];
-  if(left)ranges.push([10,10+width]);
-  if(right)ranges.push([90-width,90]);
-  const period=(box===1?1040:box===0?910:790)-80*g.level-(m.lastFinish===0?120:0);
-  return {ranges,period,keeper:box===1?50:m.lane===2?68:32};
-}
-export function play(g:Game,choice:number,aim?:number):Clip{
-  const m=g.live!,s=read(g);
-  const {system,at,gap,cover,danger,box,runner,strike}=s;
-  const phase=m.phase,lane=phase==='box'?m.lane:phase==='defend'?danger:choice;
-  const rng=roll(g.seed,g.year,g.round,m.index,phase,'resolve');
-  const p=g.clubs[0].players,q=g.clubs[m.opp].players;
-  const attack=g.plan==='attack'?8:g.plan==='protect'?-7:0;
-  const tough=g.level*4;
-  const me=(i:number,k:'pace'|'power'|'touch')=>skill(p[i],k,m);
-  const tax=(i:number,x:number)=>{p[i].energy=limit(p[i].energy-x*(p[i].trait===5?.5:1))};
-  let end:Clip['end']='block',text='',next:Match['phase']='attack',counter=false;
-  let who=s.orders[choice].who;
-  const manual=phase==='box'&&!m.corner&&choice===0&&aim!==undefined;
-  if(phase==='attack'){
-    const target=forwards[lane];
-    const v=me(target,lane===1?'touch':'pace')-skill(q[backs[lane]],'pace');
-    const shape=[-3,lane===1?-16:2,0,lane===1?-10:-3][system];
-    const edge=shape+.7*v+.22*(me(7,'touch')-q[5].power)+.15*(me(6,'touch')-q[6].touch)+(p[6].trait===1?2:0)+attack-tough+(lane===gap?14:lane===cover?-15:0)+
-      (m.counter?13:0)+(p[7].trait===1?5:0)+(p[target].trait===0&&lane!==1?4:0);
-    if(s.intro&&lane===0||rng.int(-21,21)+edge>=-4){
-      end='break';next='box';m.lane=lane;
-      text=p[target].name+' 침투 성공';
-    }else{
-      next='defend';counter=g.plan==='attack'||lane===cover||system===0;
-      text=lanes[lane]+(counter?'에서 공을 잃고 역습 허용':' 패스 차단');
-    }
-    tax(target,5);tax(7,3);
-    m.last=lane;
-  }else if(phase==='box'){
-    const best=[1,0,2][box];
-    const shot=me(who,'power')+(p[who].trait===2?6:0);
-    const link=choice===0?0:(me(runner,'touch')-q[2].power)*.45+(p[runner].trait===1?6:0);
-    const advantage=(shot-q[0].power)*.88+link+(choice===best?16:-8)+(choice===2?2:0)+attack*.45-tough
-      -(m.corner?9:system===1?6:0)-(m.lastFinish===choice?9:0);
-    const scored=manual?shooting(g).ranges.some(([lo,hi])=>aim>=lo&&aim<=hi):advantage+rng.int(-35,35)>3;
-    m.lastFinish=choice;
-    m.shots++;
-    if(scored){
-      text=p[who].name+' '+(m.corner?'코너킥 득점':choice===0?'직접 슈팅':choice===1?'논스톱 마무리':'중거리 슛');
-      end='goal';m.us++;p[who].goals++;
-      const assist=m.corner?8:choice===0?7:runner;
-      p[assist].assists++;
-      text+='  ('+p[assist].name+' 도움)';
-    }else{
-      end=manual?(aim<10||aim>90?'wide':'save'):choice!==best&&choice===1?'block':rng.chance(.69)?'save':'wide';
-      text=p[who].name+(end==='save'?'의 슛, 골키퍼 선방':end==='wide'?'의 슛이 골문 밖으로':' 앞에서 크로스 차단');
-    }
-    if(!m.corner&&end==='save'&&!m.corners&&rng.chance(.65)){
-      m.corner=true;m.corners=1;m.lane=0;
-      text+=', 코너킥';next='box';
-    }else{m.corner=false;next='defend'}
-    counter=choice===2&&end!=='goal'&&g.plan==='attack';
-    tax(who,3);
-  }else{
-    who=backs[lane];
-    const threat=q[forwards[lane]];
-    const trap=me(who,'pace')-threat.pace+(p[who].trait===0?4:0);
-    const coverSkill=me(3,'power')+(p[3].trait===3?5:0);
-    const contest=.75*(me(who,'power')+(p[who].trait===3?5:0))+.25*coverSkill-threat.touch;
-    const strength=choice===0?.8*trap+.35*contest+(system===0?7:0):choice===1?
-      (contest+me(5,'power')-threat.touch)*.5+9-20*m.pressure:
-      contest*.45+(lane===1?5:-8);
-    m.pressure=choice===1?Math.min(2,m.pressure+1):0;
-    const blocked=strength-attack-tough-(m.counter?10:0)-(system===2?6:0)+rng.int(-25,25)>=0;
-    if(choice===1){tax(5,14);tax(who,11)}
-    if(choice===0)tax(who,6);
-    if(blocked){
-      text=p[who].name+(choice===0?' 전방 차단, 역습 기회':' 수비 성공');
-      counter=choice===0;
-    }else{
-      m.against++;
-      if(threat.power-me(0,'power')-(p[0].trait===3?3:0)+rng.int(-27,27)+(choice===0?8:choice===2?(system===3?10:-4):m.pressure>1?8:0)+tough>5){
-        end='goal';m.them++;text=threat.name+(choice===0?' 수비 뒷공간 돌파':' 슈팅 득점');
-      }else{
-        end='save';text=p[0].name+' 선방';
+  dispose() {
+    this.world.free();
+  }
+  private random() {
+    this.f.seed = (Math.imul(1664525, this.f.seed) + 1013904223) >>> 0;
+    return this.f.seed / 4294967296;
+  }
+  private stat(i: number, k: 'touch' | 'pace' | 'power') {
+    const p = this.team[i];
+    return home(i) ? skill(p, k, this.m) : skill(p, k) + this.g.level * 4;
+  }
+  private note(text: string, goal?: 'us' | 'them') {
+    this.f.message = text;
+    this.m.log.push({ text, at: timeOf(this.f), side: goal });
+  }
+  private spend(i: number, n: number) {
+    const p = this.team[i];
+    p.energy = Math.max(0, p.energy - n * (p.trait === 5 ? 0.55 : 1));
+  }
+  private receive(i: number) {
+    const f = this.f;
+    const lost = home(f.last) !== home(i);
+    if (lost) {
+      f.tackles[home(i) ? 0 : 1]++;
+      f.message = this.team[i].name + ' 가로채기';
+      f.run = 0;
+      f.press = 0;
+      f.marker = -1;
+    } else if (i !== f.last && f.action === 'pass') f.passes[home(i) ? 0 : 1]++;
+    f.assist = !lost && f.last !== i && f.action === 'pass' ? f.last : -1;
+    f.last = f.owner = i;
+    f.action = 'feet';
+    f.target = -1;
+    f.held = 0;
+    f.flight = 0;
+    f.thinking = 0.45 + this.random() * 0.57;
+    f.challenge = 0.31;
+    this.foot();
+  }
+  private foot() {
+    const f = this.f,
+      a = f.units[f.owner],
+      b = f.ball;
+    const offset = 0.57 + Math.abs(Math.sin(a.stride)) * 0.18;
+    b.x = a.x + Math.sin(a.face) * offset;
+    b.z = a.z + Math.cos(a.face) * offset;
+    b.y = 0.18;
+    b.vx = a.vx;
+    b.vz = a.vz;
+    b.vy = 0;
+  }
+  private kick(target: Point, speed: number, loft: number, to: number) {
+    const f = this.f,
+      i = f.owner,
+      a = f.units[i],
+      b = f.ball;
+    a.face = Math.atan2(target.x - a.x, target.z - a.z);
+    a.kick = 0.33;
+    this.foot();
+    const length = Math.max(0.01, dist(target, b));
+    b.vx = ((target.x - b.x) * speed) / length;
+    b.vz = ((target.z - b.z) * speed) / length;
+    b.vy = loft;
+    this.body.setTranslation(b, true);
+    this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    this.body.setLinvel({ x: b.vx, y: loft, z: b.vz }, true);
+    f.flight = 0;
+    f.owner = -1;
+    f.last = i;
+    f.action = to < 0 ? 'shot' : 'pass';
+    f.target = to;
+    f.run = 0;
+  }
+  private pass(to: number, lead = false) {
+    const f = this.f,
+      i = f.owner,
+      a = f.units[i],
+      b = f.units[to];
+    const length = dist(a, b);
+    const ahead = lead ? 3.45 : 0;
+    const error = Math.max(0.08, (89 - this.stat(i, 'touch')) * 0.014) * (length / 12);
+    const target = {
+      x: bound(b.x + dir(i) * ahead + b.vx * 0.24, 22.8),
+      z: bound(b.z + b.vz * 0.27 + (this.random() - 0.5) * error * 3, 14.8),
+    };
+    const lift = length > 14 || (lead && Math.abs(a.z) > 8) ? Math.min(4.9, length * 0.26) : 1.2;
+    f.message = this.team[i].name + '  →  ' + this.team[to].name + (lead ? '  침투 패스' : '');
+    this.kick(target, Math.min(19, 10.6 + length * 0.33), lift, to);
+  }
+  private shoot(aim?: number) {
+    const f = this.f,
+      i = f.owner,
+      a = f.units[i],
+      keeper = f.units[home(i) ? 11 : 0];
+    const d = 24 - dir(i) * a.x;
+    const offset = aim ?? (Math.abs(a.z) > 3.5 && d < 9 ? Math.sign(a.z) : keeper.z > 0 ? -1 : 1) * 1.72;
+    const accuracy = Math.max(
+      0.15,
+      (93 - this.stat(i, 'power') - (this.team[i].trait === 2 ? 7 : 0)) * 0.014,
+    );
+    const error =
+      (this.random() * 2 - 1) *
+      accuracy *
+      (aim === undefined ? 1 : 0.41) *
+      (0.72 + d * 0.125 + Math.abs(a.z) * 0.085);
+    const target = { x: dir(i) * 24.2, z: offset + error };
+    const speed = (aim === undefined ? 13.8 : 16.8) + this.stat(i, 'power') * 0.092;
+    const t = dist(a, target) / speed;
+    if (home(i)) this.m.shots++;
+    else this.m.against++;
+    this.note(this.team[i].name + (d > 11 ? ' 중거리 슛' : ' 슈팅'));
+    this.kick(
+      target,
+      speed,
+      Math.min(8, Math.max(1, 4.6 * t + (0.12 + this.random() * 1.2) / Math.max(0.26, t))),
+      -1,
+    );
+  }
+  // Score a pass at the moment it is requested. Check the whole passing lane,
+  // not just how far the receiver is from goal.
+  passTarget(lead: boolean) {
+    const f = this.f,
+      i = f.owner;
+    if (i < 0) return -1;
+    const a = f.units[i],
+      s = start(i),
+      other = 11 - s;
+    let best = -1,
+      value = -Infinity;
+    for (let j = s + 1; j < s + 11; j++) {
+      if (j === i) continue;
+      const b = f.units[j],
+        d = dist(a, b);
+      if (d < 1.6 || d > 26) continue;
+      let space = 7,
+        lane = 6;
+      for (let k = other; k < other + 11; k++) {
+        const p = f.units[k];
+        space = Math.min(space, dist(p, b));
+        const u = ((p.x - a.x) * (b.x - a.x) + (p.z - a.z) * (b.z - a.z)) / (d * d);
+        if (u > 0 && u < 1)
+          lane = Math.min(lane, Math.hypot(p.x - a.x - u * (b.x - a.x), p.z - a.z - u * (b.z - a.z)));
+      }
+      const progress = (b.x - a.x) * dir(i);
+      const flank = home(i) ? f.flank : this.style === 2 ? Math.sign(a.z) || 1 : 0;
+      const wide = flank
+        ? Math.sign(b.z) === flank
+          ? 5
+          : -3
+        : !home(i) && this.style === 3 && Math.abs(b.z) < 5
+          ? 4
+          : 0;
+      const score =
+        progress * (lead ? 1.6 : 0.91) +
+        space * 0.85 +
+        Math.min(3, lane) * 1.2 -
+        (lane < 0.95 && d < 14 ? 6 : 0) -
+        d * 0.37 +
+        wide -
+        (j === f.assist ? 3 : 0) -
+        Math.abs(b.z) * (dir(i) * a.x > 11 ? 0.64 : 0.14) +
+        (j % 11 === 9 ? 1 : 0);
+      if (score > value) {
+        value = score;
+        best = j;
       }
     }
-    next='attack';
+    return best;
   }
-  const clip:Clip={phase,lane,at,aim:manual?aim:undefined,from:m.index,end,text,choice,goal:end==='goal',opp:m.opp,gap,cover,box,runner,strike};
-  m.log.push({at,text,side:end==='goal'?phase==='defend'?'them':'us':undefined});
-  m.phase=next;m.counter=counter;
-  if(next==='box')return clip;
-  if(phase==='defend'&&m.index===m.minutes.length-1&&counter&&m.minutes.length<=7){
-    m.minutes.push(Math.max(91,at+1));
-    m.pressure=0;
+  command(cmd: Order, id = -1, aim?: number) {
+    const f = this.f;
+    if (this.ended || f.pause > 0) return false;
+    const i = f.owner;
+    if (cmd === 'press' || cmd === 'hold' || cmd === 'tackle') {
+      if (sideOf(f)) return false;
+      f.press = cmd === 'hold' ? -4 : cmd === 'press' ? 4.4 : 2.4;
+      if (cmd === 'tackle' && f.owner >= 11) {
+        const d = f.units.slice(1, 11).map((p) => dist(p, f.ball));
+        const j = id > 0 ? id : d.indexOf(Math.min(...d)) + 1;
+        if (dist(f.units[j], f.ball) < 1.85 && f.challenge <= 0) {
+          const def = f.units[j];
+          this.spend(j, 1.3);
+          def.kick = 0.31;
+          if (this.random() < 0.65 + (this.stat(j, 'power') - this.stat(f.owner, 'touch')) * 0.009) {
+            this.receive(j);
+            f.message = this.team[j].name + ' 태클 성공';
+          } else {
+            f.challenge = 0.95;
+            f.press = 0;
+            f.message = this.team[j].name + ' 태클 실패';
+          }
+          return true;
+        }
+      }
+      f.marker = id > 0 && id < 11 ? id : -1;
+      f.message =
+        cmd === 'hold'
+          ? '수비 라인을 내립니다'
+          : f.marker > 0
+            ? this.team[f.marker].name + ' 압박'
+            : '두 명이 압박합니다';
+      if (cmd === 'tackle') f.challenge = 0;
+    } else {
+      if (i < 0 || !home(i)) return false;
+      if (cmd === 'shoot' && i !== 0) this.shoot(aim);
+      else if (cmd === 'carry' && i !== 0) {
+        f.run = 2;
+        f.runZ = aim ?? bound(f.units[i].z * 0.35, 9);
+        f.thinking = 2;
+        f.message = this.team[i].name + ' 돌파';
+      } else {
+        const to = id >= 0 ? id : this.passTarget(cmd === 'through');
+        if (to < 0 || to > 10 || to === i) return false;
+        this.pass(to, cmd === 'through');
+      }
+    }
+    return true;
   }
-  const cost=g.plan==='attack'?6:g.plan==='protect'?3:4;
-  for(let i=0;i<11;i++)tax(i,i?cost:2);
-  m.index++;
-  if(m.index===m.minutes.length){
-    finish(g);return clip;
+  private decide() {
+    const f = this.f,
+      i = f.owner;
+    if (i < 0 || f.thinking > 0) return;
+    const a = f.units[i],
+      d = 24 - a.x * dir(i);
+    let pressure = 20;
+    for (let j = 11 - start(i); j < 22 - start(i); j++)
+      pressure = Math.min(pressure, dist(a, f.units[j]));
+    if (
+      i % 11 !== 0 &&
+      d < 10.6 &&
+      Math.abs(a.z) < 6.5 &&
+      (d < 6 || pressure < 2.7 || this.random() < 0.53)
+    ) {
+      this.shoot();
+      return;
+    }
+    const to = this.passTarget(false);
+    if (
+      to >= 0 &&
+      (i % 11 === 0 ||
+        pressure < 2.55 ||
+        f.held > 2.2 ||
+        (d < 5 && Math.abs(a.z) > 6) ||
+        ((f.units[to].x - a.x) * dir(i) > 4 && this.random() < 0.66))
+    ) {
+      this.pass(to, d > 11 && to % 11 >= 8 && this.random() < 0.42);
+      return;
+    }
+    f.thinking = 0.42;
   }
-  // A side sitting deep cedes territory. Sustained pressure can win an
-  // extra attack but leaves space on the break.
-  if(phase==='box'&&end!=='goal'&&g.plan==='attack'&&rng.chance(.42)){
-    m.phase='attack';m.counter=false;
-  }else if(phase==='defend'&&!counter&&g.plan==='protect'&&rng.chance(.32)){
-    m.phase='defend';
+  private move() {
+    const f = this.f,
+      b = f.ball,
+      attack = start(f.owner < 0 ? f.last : f.owner),
+      defence = 11 - attack;
+    const homeTeam = attack === 0;
+    const chase = [-1, -1],
+      near = [Infinity, Infinity];
+    let support = -1,
+      next = Infinity;
+    for (let i = 0; i < 22; i++) {
+      if (i % 11 === 0) continue;
+      const a = f.units[i],
+        side = home(i) ? 0 : 1;
+      const d = dist(a, b) - (i === f.marker ? 20 : 0);
+      if (d < near[side]) {
+        if (start(i) === defence) {
+          next = near[side];
+          support = chase[side];
+        }
+        near[side] = d;
+        chase[side] = i;
+      } else if (start(i) === defence && d < next) {
+        support = i;
+        next = d;
+      }
+    }
+    for (let i = 0; i < 22; i++) {
+      const a = f.units[i],
+        idx = i % 11,
+        s = dir(i),
+        side = home(i) ? 0 : 1;
+      const forward = start(i) === attack,
+        own = i === f.owner;
+      const plan = home(i)
+        ? this.g.plan === 'attack'
+          ? 1
+          : this.g.plan === 'protect'
+            ? -1
+            : 0
+        : this.style === 0
+          ? 1
+          : this.style === 1
+            ? -1
+            : 0;
+      const h = shape[idx],
+        line = b.x * s;
+      const double = home(i) ? f.press > 0 || (plan > 0 && f.press === 0) : this.style === 0;
+      const close = !forward && (chase[side] === i || (double && i === support));
+      const retreat = home(i) && !forward && f.press < 0;
+      const burst = (close && !retreat) || (own && f.run > 0) || i === f.target;
+      let speed = (2.27 + 0.018 * this.stat(i, 'pace') + 0.2) * (burst ? 1.22 : own ? 0.94 : 1);
+      let x = h[0] + plan * 2,
+        z = h[1];
+      a.dive *= 0.86;
+      if (own) {
+        x = 23;
+        z = f.run > 0 ? f.runZ : a.z * 0.33;
+        if (idx === 0) {
+          x = -19;
+          z = 0;
+        } else if (line > 13) {
+          x = 21;
+          z = f.run > 0 ? f.runZ : 0;
+        }
+      } else if (idx === 0) {
+        const shot = !forward && f.action === 'shot';
+        x = -22.75 + Math.max(0, -line - 11) * 0.16;
+        z = bound(b.z * 0.23, 1.65);
+        if (shot) {
+          z = a.z;
+          x = -22.5;
+          const reaction = 0.211 + (63 - this.stat(i, 'power')) * 0.002;
+          if (f.flight > reaction) {
+            const target = b.z + b.vz * limit((-22 * s - b.x) / (b.vx || 0.01), 0, 0.75);
+            z = bound(target, 2.55);
+            speed = 4.1 + 0.025 * this.stat(i, 'power');
+            if (line < -17) a.dive = bound((z - a.z) * 1.7, 1);
+          }
+        }
+      } else if (i === f.target && f.owner < 0) {
+        const delay = limit(dist(a, b) / Math.max(2, Math.hypot(b.vx, b.vz)), 0, 0.68);
+        x = (b.x + delay * b.vx) * s;
+        z = b.z + delay * b.vz;
+      } else if (
+        (close && f.action !== 'shot' && (!retreat || line < -14)) ||
+        (f.owner < 0 && chase[side] === i && f.action !== 'shot' && (!forward || f.flight > 1.05))
+      ) {
+        x = (b.x + b.vx * 0.16) * s;
+        z = b.z + b.vz * 0.16;
+      } else if (forward) {
+        x += limit(line * 0.69, -8, 14) + (idx >= 8 ? 10.6 : idx > 4 ? 5.5 : 2);
+        z += b.z * 0.16;
+        if (idx >= 8) {
+          x = Math.max(x, line + 2.5);
+          if (line > 9) z = h[1] * 0.54 + b.z * 0.05;
+          if (idx === 9 && Math.abs(b.z) > 4) z = b.z > 0 ? -2.6 : 2.6;
+        }
+        if (idx === 7) x = Math.min(x, line - 2);
+        if ((idx === 1 || idx === 4) && plan > 0) x += 6;
+      } else {
+        x += limit(line * 0.62, -10, 9) + (retreat ? -4 : 0);
+        z = h[1] * 0.79 + b.z * 0.26;
+        if (idx <= 4) {
+          x = Math.min(x, Math.max(-20, line - 1.4));
+          const mark = f.units[attack + [0, 8, 9, 9, 10][idx]];
+          z = 0.48 * z + 0.52 * mark.z;
+        }
+        if (idx === 5) z = b.z * 0.52;
+      }
+      let dx = bound(x, idx === 0 ? 23.35 : 22.65) * s - a.x,
+        dz = bound(z, 14.75) - a.z;
+      for (let j = 0; j < 22; j++) {
+        if (i === j) continue;
+        const u = f.units[j],
+          d = dist(u, a),
+          r = start(j) === start(i) ? 1.65 : 0.79;
+        if (d < r && d > 0.001) {
+          const factor = ((r - d) * 1.2) / d;
+          dx += (a.x - u.x) * factor;
+          dz += (a.z - u.z) * factor;
+        }
+      }
+      const magnitude = Math.hypot(dx, dz),
+        scale = speed / Math.max(0.8, magnitude);
+      const alpha = idx === 0 ? 0.49 : 0.22;
+      a.vx += (dx * scale - a.vx) * alpha;
+      a.vz += (dz * scale - a.vz) * alpha;
+      a.x = bound(a.x + a.vx * DT, 23.5);
+      a.z = bound(a.z + a.vz * DT, 15);
+      const v = Math.hypot(a.vx, a.vz);
+      if (a.kick <= 0) {
+        const heading = v > 0.45 ? Math.atan2(a.vx, a.vz) : Math.atan2(b.x - a.x, b.z - a.z);
+        a.face += bound(Math.atan2(Math.sin(heading - a.face), Math.cos(heading - a.face)), 0.32);
+      }
+      a.stride += v * DT * 3.9;
+      a.kick = Math.max(0, a.kick - DT);
+      this.spend(i, DT * (0.072 + v * 0.047 + (burst ? 0.23 : 0) + (plan > 0 ? 0.057 : 0)));
+    }
+    if (f.owner >= 0) {
+      this.foot();
+      if (f.challenge <= 0 && f.owner % 11 !== 0) {
+        const i = f.owner,
+          who = chase[homeTeam ? 1 : 0];
+        const q = f.units[who];
+        if (dist(q, b) < 1.17 || dist(q, f.units[i]) < 0.95) {
+          const odds =
+            0.43 +
+            (this.stat(who, 'power') - this.stat(i, 'touch')) * 0.007 +
+            ((homeTeam ? this.style === 0 : f.press > 0) ? 0.1 : 0) +
+            (this.team[who].trait === 3 ? 0.08 : 0);
+          f.challenge = 0.61;
+          if (this.random() < odds) {
+            this.receive(who);
+            f.message = this.team[who].name + ' 태클 성공';
+          } else {
+            q.vx *= 0.2;
+            q.vz *= 0.2;
+            this.spend(who, 1.4);
+          }
+        }
+      }
+    }
   }
-  if(m.index===m.minutes.length-1&&m.us<m.them&&g.plan==='attack')m.phase='attack';
-  return clip;
-}
-
-export function preview(g:Game){
-  const o=g.clubs[g.live?.opp??g.fixtures[g.round].find(pair=>pair.includes(0))!.find(id=>id!==0)!];
-  const wings=Math.round((o.players[8].pace+o.players[10].pace)/2);
-  return {name:names[o.id],system:styles[(o.id+g.year-1)%4],strength:strength(o),scout:wings>o.players[9].power?'양쪽 측면이 빠른 팀이에요. 발 빠른 풀백을 선발로 넣어보세요.':
-    '중앙 공격수가 강해요. 경합이 좋은 센터백을 준비하세요.'};
+  private free() {
+    const f = this.f,
+      b = f.ball;
+    const prevX = b.x,
+      prevZ = b.z,
+      prevY = b.y;
+    this.world.step();
+    f.flight += DT;
+    const p = this.body.translation(),
+      v = this.body.linvel();
+    b.x = p.x;
+    b.y = p.y;
+    b.z = p.z;
+    b.vx = v.x;
+    b.vy = v.y;
+    b.vz = v.z;
+    // Evaluate the crossing, even when a fast ball travels past a post within a tick.
+    const u = (24.17 - Math.abs(prevX)) / (Math.abs(b.x) - Math.abs(prevX));
+    if (
+      Math.abs(b.x) >= 24.17 &&
+      u >= 0 &&
+      u <= 1 &&
+      Math.abs(prevZ + u * (b.z - prevZ)) < 2.33 &&
+      prevY + u * (b.y - prevY) < 1.67
+    ) {
+      const us = b.x > 0;
+      const scorer = this.team[f.last];
+      const own = home(f.last) !== us;
+      if (us) this.m.us++;
+      else this.m.them++;
+      if (!own) scorer.goals++;
+      if (f.assist >= 0 && !own) this.team[f.assist].assists++;
+      this.note(
+        scorer.name +
+          (own ? ' 자책골' : ' 골!') +
+          (f.assist >= 0 && !own ? '  ' + this.team[f.assist].name + ' 도움' : ''),
+        us ? 'us' : 'them',
+      );
+      f.pause = 1.6;
+      f.action = 'feet';
+      f.restart = us ? 11 : 0;
+      return;
+    }
+    if (Math.abs(b.x) >= 24.17 || Math.abs(b.z) > 15.65 || f.flight > 3.6) {
+      const side = 11 - start(f.last);
+      const end = Math.abs(b.x) > 24,
+        corner = end && b.x * dir(side) > 0;
+      const id = side + (end ? (corner ? 8 : 0) : b.z > 0 ? 4 : 1);
+      const a = f.units[id];
+      a.x = end ? (corner ? dir(id) * 22.9 : -dir(id) * 21) : bound(b.x, 22);
+      a.z = end && !corner ? 0 : Math.sign(b.z) * 14.7;
+      this.receive(id);
+      f.assist = -1;
+      f.message = names[home(id) ? 0 : this.m.opp] + (end ? (corner ? ' 코너킥' : ' 골킥') : ' 스로인');
+      f.thinking = 0.86;
+      return;
+    }
+    let best = -1,
+      distance = Infinity;
+    for (let i = 0; i < 22; i++) {
+      const a = f.units[i],
+        keeper = i % 11 === 0;
+      if ((i === f.last && f.flight < 0.62) || f.flight < 0.09 || b.y > (keeper ? 2.05 : 1.02)) continue;
+      const d = dist(a, b);
+      const shot = f.action === 'shot';
+      const reach = keeper
+        ? 0.92 + (this.stat(i, 'power') - 52) * 0.008 + Math.abs(a.dive) * 0.16
+        : i === f.target
+          ? 1.17
+          : shot
+            ? 0.43
+            : 0.81;
+      if (d < reach && d < distance) {
+        best = i;
+        distance = d;
+      }
+    }
+    if (best >= 0) {
+      const save = best % 11 === 0 && f.action === 'shot';
+      this.receive(best);
+      if (save) {
+        f.saves[home(best) ? 0 : 1]++;
+        this.note(this.team[best].name + ' 선방');
+      }
+    }
+  }
+  // A substitute cannot inherit the outgoing player's shot, save or goal.
+  settleShot() {
+    while (!this.ended && this.f.action === 'shot' && !this.f.pause) this.step();
+  }
+  step() {
+    if (this.ended) return;
+    const f = this.f;
+    f.ticks++;
+    if (f.pause > 0) {
+      f.pause = Math.max(0, f.pause - DT);
+      if (f.pause === 0) {
+        f.units = formation(f.restart, false);
+        this.receive(f.restart + 9);
+        f.assist = -1;
+        f.message = '센터 서클에서 재개';
+        f.restart = -1;
+      }
+      return;
+    }
+    // The season clock is compressed. Let an airborne shot resolve at the whistle.
+    if (f.clock >= 92 && f.action !== 'shot') {
+      this.ended = true;
+      this.g.clubs[this.m.opp].players.forEach((p) => (p.energy = 100));
+      finish(this.g);
+      return;
+    }
+    const firstHalf = f.clock < 45;
+    f.clock = Math.min(firstHalf && f.action === 'shot' ? 44.999 : 92, f.clock + DT / 1.55);
+    if (firstHalf && f.clock >= 45) {
+      const side = 11 - (f.openingSide ?? 0);
+      f.units = formation(side, false);
+      this.receive(side + 9);
+      f.assist = -1;
+      f.press = 0;
+      f.run = 0;
+      this.note('후반 시작  ' + names[side ? this.m.opp : 0] + ' 킥오프');
+    }
+    this.m.minutes[0] = timeOf(f);
+    f.possession[sideOf(f) ? 0 : 1]++;
+    f.thinking -= DT;
+    f.held += DT;
+    f.challenge -= DT;
+    f.run = Math.max(0, f.run - DT);
+    f.press = Math.sign(f.press) * Math.max(0, Math.abs(f.press) - DT);
+    if (!f.press) f.marker = -1;
+    this.move();
+    if (f.owner < 0) this.free();
+    else this.decide();
+  }
 }
