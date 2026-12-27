@@ -1,12 +1,15 @@
 'use client';
 
-import React from 'react';
+import React, {useState} from 'react';
+import {DuelBoard} from './DuelBoard';
+import type {Attempt} from '@/engine/duel';
 import { AlertTriangle, FastForward, ShieldAlert } from 'lucide-react';
 import { CareerState } from '@/engine/types';
 import { PitchView } from './PitchView';
 
 interface ClutchMatchViewProps {
   state: CareerState;
+  onPlay: (a:Attempt)=>void;
   onChoose: (choiceId: string) => void;
   onQuickSim?: () => void;
   onFinish: () => void;
@@ -18,8 +21,10 @@ const STYLE_META = {
   GAMBLE: { label: '도박 · 쇼맨십', cls: 'style-gamble' },
 } as const;
 
-export function ClutchMatchView({ state, onChoose, onQuickSim, onFinish }: ClutchMatchViewProps) {
+export function ClutchMatchView({ state, onChoose, onQuickSim, onFinish, onPlay }: ClutchMatchViewProps) {
+  const [tactical,setTactical]=useState(false);
   const match = state.activeClutchMatch!;
+  if(!match.completed&&!tactical&&onQuickSim)return <DuelBoard s={state} onPlay={onPlay} onSkip={onQuickSim} onTactics={()=>setTactical(true)}/>;
   const club = state.clubs[state.contract.clubId];
   const currentTurn = match.turns[match.currentTurnIndex];
   const latestOutcome = match.outcomes[match.outcomes.length - 1];
@@ -29,6 +34,7 @@ export function ClutchMatchView({ state, onChoose, onQuickSim, onFinish }: Clutc
       <div className="match-title">
         <div>
           <h2>{match.stageLabel}</h2>
+          {!match.completed&&<button className="text-link" onClick={()=>setTactical(false)}>직접 뛰기</button>}
           {match.stakesText && (
             <p style={{ fontSize: '0.82rem', color: 'var(--pitch-bright)', fontWeight: 620, marginTop: 3 }}>
               {match.stakesText}
@@ -197,7 +203,7 @@ export function ClutchMatchView({ state, onChoose, onQuickSim, onFinish }: Clutc
               }`}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 680, fontSize: '0.88rem', gap: 8 }}>
-                <span>{o.minute}&apos; {o.headline}</span>
+                <span>{match.turns.find(t=>t.turnNumber===o.turnNumber)?.penalty?'':o.minute+"' "}{o.headline}</span>
                 <span className="num">
                   {o.ratingDelta >= 0 ? `+${o.ratingDelta.toFixed(1)}` : o.ratingDelta.toFixed(1)}
                 </span>
@@ -208,7 +214,7 @@ export function ClutchMatchView({ state, onChoose, onQuickSim, onFinish }: Clutc
 
           <button id="btn-finish-clutch" className="btn btn-primary btn-lg btn-block" onClick={onFinish}>
             {match.scoreFor > match.scoreAgainst ? '승리!' : match.scoreFor < match.scoreAgainst ? '패배' : '무승부'}{' '}
-            ({match.scoreFor}:{match.scoreAgainst}) · 시즌 결산 보기
+            ({match.scoreFor}:{match.scoreAgainst})　{state.pendingClutchQueue.length?'다음 경기':state.half===1?'전반기 계속하기':'시즌 결산 보기'}
           </button>
         </div>
       )}

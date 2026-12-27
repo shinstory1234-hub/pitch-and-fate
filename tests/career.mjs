@@ -112,3 +112,83 @@ s=create('LB',1);
 assert(budget(s).net>budget(s,{...s.staff,pr:1}).net);
 assert.deepEqual(summer(winter(s)),summer(winter(structuredClone(s))));
 console.log('PASS');
+
+// Field input should determine the result independently of the auto-sim RNG.
+const duels=load('../src/engine/duel.ts');
+function tryPlay(scene,hit){
+  for(let time=0;time<=8;time+=.15)for(let aim=-20;aim<=20;aim+=2){
+    const a={time,aim,reaction:.16,move:scene.kind,special:scene.special};
+    if(duels.judge(scene,a).hit===hit)return a;
+  }
+  throw new Error(scene.kind+' unreachable '+hit);
+}
+for(const pos of ['ST','CM','CB','GK']){
+  const original=create(pos,137,'PRO');
+  const trial=duels.beginTrial(original);
+  assert.deepEqual(duels.playTrial(trial),original);
+  let state=trial;
+  for(let round=0;round<3;round++){
+    const scene=duels.setup(state,undefined,round);
+    const attempt=tryPlay(scene,round!==0);
+    state=duels.playTrial(state,attempt);
+  }
+  assert.deepEqual(state.trial.results,[false,true,true]);
+  assert.equal(duels.trialInfo(state).starts,2);
+  assert.equal(state.trust,original.trust+5);
+  assert.equal(duels.playTrial(state),state);
+  state.ovr=55;
+  state=sim.startSeasonFirstHalf(state,true);
+  assert(state.activeClutchMatch.opener);
+  for(let i=0;i<2;i++){
+    const m=state.activeClutchMatch;
+    const scene=duels.setup(state,m,0,undefined,true);
+    assert.equal(scene.special,i===0);
+    const a=tryPlay(scene,true);
+    const miss=sim.playClutchTurn(state,'',tryPlay(scene,false));
+    assert.equal(miss.activeClutchMatch.outcomes[i].resultType,'FAIL');
+    const win=sim.playClutchTurn({...state,rngState:64},'',a);
+    state=sim.playClutchTurn(JSON.parse(JSON.stringify(state)),'',a);
+    assert.equal(state.activeClutchMatch.outcomes[i].resultType,'SUCCESS');
+    assert.equal(JSON.stringify(win.activeClutchMatch.outcomes),JSON.stringify(state.activeClutchMatch.outcomes));
+  }
+  const first=state.activeClutchMatch;
+  assert(first.completed);
+  const ended=sim.finishClutchMatch(state);
+  assert.equal(ended.phase,'CRISIS_EVENT');
+  assert(!ended.trial);
+  assert(ended.currentHalfApps<=20&&ended.currentHalfApps>=ended.currentHalfStarts);
+  assert(ended.currentHalfMetrics.goals>=first.goals&&ended.currentHalfMetrics.assists>=first.assists);
+}
+let promoted=false;
+for(let i=1;i<=30&&!promoted;i++){
+  const done=summer(winter(create('ST',i,'PRO')));
+  const rec=done.history.at(-1);
+  if(rec.leagueFinish<=2){
+    assert.equal(done.clubs[rec.clubId].leagueId,'kr_d1');
+    assert.equal(rec.leagueName,world.LEAGUES.kr_d2.name);
+    assert.equal(rec.promotedTo,world.LEAGUES.kr_d1.name);
+    promoted=true;
+  }
+}
+assert(promoted);
+console.log('Field, trial, manual debut, promotion PASS');
+for(const position of ['ST','GK']){
+  for(const win of [false,true]){
+    let final=sim.startSeasonFirstHalf(create(position,105,'PRO'),true);
+    const m=final.activeClutchMatch;
+    m.stageLabel='챔피언스 컵 결승';
+    m.currentTurnIndex=1;
+    m.scoreFor=m.scoreAgainst=1;
+    let scene=duels.setup(final,m);
+    final=sim.playClutchTurn(final,'',tryPlay(scene,false));
+    assert.equal(final.activeClutchMatch.turns.at(-1).penalty,true);
+    assert(sim.quickSimClutchMatch(final).activeClutchMatch.completed);
+    scene=duels.setup(final,final.activeClutchMatch);
+    assert.equal(scene.kind,position==='GK'?'SAVE':'SHOT');
+    const end=sim.playClutchTurn(final,'',tryPlay(scene,win)).activeClutchMatch;
+    assert(end.completed);
+    assert.equal(end.scoreFor>end.scoreAgainst,win);
+    assert.equal(end.goals+end.assists,0);
+  }
+}
+console.log('Cup tiebreak PASS');

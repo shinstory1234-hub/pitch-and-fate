@@ -1,5 +1,7 @@
 'use client';
 
+import { DuelBoard } from './DuelBoard';
+import {beginTrial,playTrial,trialInfo} from '@/engine/duel';
 import { Plan, Midpoint, Scout, Review } from './CareerPlan';
 import { budget } from '@/engine/strategy';
 import React, { useState, useSyncExternalStore } from 'react';
@@ -154,7 +156,7 @@ export function GameShell() {
           onStartCareer={(newCareer) => {
             setActiveTab('PLAY');
             setMobileSection('PLAY');
-            commitCareer(newCareer);
+            commitCareer(beginTrial(newCareer));
           }}
         />
       </>
@@ -189,7 +191,8 @@ export function GameShell() {
   const statLabels = getStatLabels(career.position);
   const statValues = statsToArray(career.stats);
   const allPosRoles = getRolesForPosition(career.position);
-  const isLockedStage =
+  const trialActive=career.phase==='PRESEASON'&&career.trial&&!career.trial.done;
+  const isLockedStage = trialActive ||
     career.phase === 'CLUTCH_MATCH' ||
     career.phase === 'CRISIS_EVENT' ||
     career.phase === 'NEGOTIATION';
@@ -491,9 +494,16 @@ export function GameShell() {
 
   /* ==================== MAIN PLAY STAGE ==================== */
   const renderPlayStage = () => {
+    if (trialActive) {
+      return <DuelBoard key={career.trial!.round} s={career}
+        onPlay={a=>{commitCareer(playTrial(career,a));window.scrollTo(0,0)}}
+        onSkip={()=>commitCareer(playTrial(career))}/>;
+    }
     if (career.phase === 'CLUTCH_MATCH' && career.activeClutchMatch) {
       return (
         <ClutchMatchView
+          key={career.activeClutchMatch.id+'-'+career.activeClutchMatch.currentTurnIndex+'-'+career.activeClutchMatch.completed}
+          onPlay={a=>{commitCareer(playClutchTurn(career,'',a));window.scrollTo(0,0)}}
           state={career}
           onChoose={(choiceId) => commitCareer(playClutchTurn(career, choiceId))}
           onQuickSim={() => commitCareer(quickSimClutchMatch(career))}
@@ -777,6 +787,7 @@ export function GameShell() {
                 </div>
               )}
 
+              {latestSeason.promotedTo&&<h2 style={{color:'var(--pitch-bright)',marginBottom:12}}>{latestSeason.promotedTo} 승격 확정</h2>}
               <div className="hero-ovr-row">
                 <div>
                   <div className="section-kicker">{latestSeason.clubName} · 리그 {latestSeason.leagueFinish}위</div>
@@ -977,7 +988,8 @@ export function GameShell() {
             <h2 style={{ fontSize: '1.42rem', fontWeight: 780, marginTop: 4 }}>
               {career.seasonYear} 시즌 준비
             </h2>
-            <div className="ladder-inline" aria-label="커리어 단계">
+            <small style={{display:'block',marginTop:5}}>{career.ovr<55?'OVR 55 달성 시 ':'경기당 한 번 '}{['FW','MF'].includes(career.positionGroup)?'칩슛 또는 로빙 패스':'경로 예측 또는 띄워 차기'} 사용 가능</small>
+            <div className="ladder-inline"  aria-label="커리어 단계">
               {ladder.labels.map((lbl, idx) => (
                 <span
                   key={lbl}
@@ -989,6 +1001,10 @@ export function GameShell() {
             </div>
           </div>
 
+          {career.trial?.done?<div style={{background:'#e8f3ff',color:'#1b64da',borderRadius:14,padding:15}}>
+            <strong>청백전 {career.trial.hits}회 성공　{trialInfo(career).starts>0?'선발 경쟁 승리':trialInfo(career).starts<0?'교체 우선':'경쟁 계속'}</strong>
+            <p style={{fontSize:14,marginTop:4}}>{trialInfo(career).starts===0?'선발 기회와 감독 신뢰는 그대로예요':<>전반기 선발 기회 {trialInfo(career).starts>0?'+':''}{trialInfo(career).starts}회　감독 신뢰 {trialInfo(career).trust>0?'+':''}{trialInfo(career).trust}</>}</p>
+          </div>:!career.activeInjury&&<button id="trial-entry" className="btn btn-amber" onClick={()=>{commitCareer(beginTrial(career));window.scrollTo(0,0)}}>청백전에서 선발 기회 얻기</button>}
           {/* 1. Season Goal */}
           <Plan s={career} choose={commitCareer} />
 
@@ -1026,14 +1042,15 @@ export function GameShell() {
             </div>
           </div>
 
-          {/* 3. Single Primary Kickoff CTA (No Duplicate Start Buttons!) */}
+          {(club.leagueId==='kr_d2'||club.leagueId==='eu_championship')&&<strong style={{fontSize:15,color:'var(--pitch-bright)'}}>리그 2위 안에 들면 다음 시즌 1부로 승격해요</strong>}
           <button
             id="btn-start-first-half"
             className="btn btn-primary btn-lg btn-block"
-            onClick={() => commitCareer(startSeasonFirstHalf(career))}
+            onClick={() => commitCareer(startSeasonFirstHalf(career,true))}
           >
-            {career.seasonYear} 시즌 시작하기
+            {career.activeInjury?'전반기 진행하기':career.history.length?'개막전 뛰기':'프로 데뷔전 뛰기'}
           </button>
+          {!career.activeInjury&&<button id="fast-half" className="text-link" style={{marginTop:-16}} onClick={()=>commitCareer(startSeasonFirstHalf(career))}>전반기 자동 진행</button>}
 
           {/* 4. Optional Fine-Tuning (Collapsed by default for 1-second scan!) */}
           <details className="more" style={{ marginTop: 0, paddingTop: 10, borderTop: '1px solid var(--border-subtle)' }}>

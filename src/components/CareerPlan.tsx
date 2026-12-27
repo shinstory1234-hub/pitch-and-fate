@@ -1,3 +1,4 @@
+import { trialInfo } from '@/engine/duel';
 import { ChevronDown } from 'lucide-react';
 import type { CareerState, SeasonRecord, TransferOffer } from '@/engine/types';
 import { competition, goals, identity, progress } from '@/engine/strategy';
@@ -16,7 +17,7 @@ export function Plan({ s, choose }: { s: CareerState; choose: (s: CareerState) =
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
         <strong style={{ fontSize: '0.92rem', color: 'var(--ink-secondary)' }}>이번 시즌 목표</strong>
         <span style={{ fontSize: '0.8rem', color: 'var(--ink-tertiary)' }}>
-          예상 선발 {duel.starts}회 · 경쟁 {duel.rival}({duel.level})
+          전반기 예상 선발 {Math.max(0,Math.min(duel.apps,duel.starts+(s.trial?.done?trialInfo(s).starts:0)))}회 · 경쟁 {duel.rival}({duel.level})
         </span>
       </div>
       <div className="plan-tabs">

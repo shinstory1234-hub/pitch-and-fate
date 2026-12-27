@@ -1,4 +1,5 @@
 'use client';
+import { Warmup } from './DuelBoard';
 import { StadiumPreview } from "./PitchView";
 
 import { useRef, useState } from 'react';
@@ -64,14 +65,16 @@ export function Kickoff({saved,week,onHall,onResume,onStart,onDraft}:Props) {
   const portrait = resume ? players.find(p=>p.group===resume.positionGroup) ?? player : player;
   const scene = resume?.scenario && stories[resume.scenario.scenarioId];
   const cover = scene ? 'story-'+scene.art : 'debut-'+portrait.position.toLowerCase();
-  const next = match ? match.opponentName+'전　'+match.scoreFor+' : '+match.scoreAgainst : resume && phaseLabels[resume.phase];
+  const next = resume?.phase==='PRESEASON'&&resume.trial&&!resume.trial.done?'청백전 '+(resume.trial.round+1)+'/3':match ? match.opponentName+'전　'+match.scoreFor+' : '+match.scoreAgainst : resume && phaseLabels[resume.phase];
 
-  function debut() {
-    const seed=crypto.getRandomValues(new Uint32Array(1))[0];
+  function playerCareer(seed:number) {
     const candidate=generateDraftCandidates(player.position,seed,'PRO').find(c=>c.roleId===player.role)!;
     const [a,b]=getRoleById(candidate.roleId).preferredStats;
-    onStart(createNewCareer({name:player.name,nationality:'KR',position:player.position,
-      mode:'CAREER',difficulty:'PRO',candidate,focusStats:[a,b],customSeed:seed}));
+    return createNewCareer({name:player.name,nationality:'KR',position:player.position,
+      mode:'CAREER',difficulty:'PRO',candidate,focusStats:[a,b],customSeed:seed});
+  }
+  function debut(){
+    onStart(playerCareer(crypto.getRandomValues(new Uint32Array(1))[0]));
   }
 
   return <main className={styles.lobby}>
@@ -82,10 +85,10 @@ export function Kickoff({saved,week,onHall,onResume,onStart,onDraft}:Props) {
     <div className={styles.layout}>
       <section className={styles.selection}>
         <div className={styles.heading}>
-          <h1>{resume?'나의 커리어':'선수 선택'}</h1>
+          <h1>{resume?'나의 커리어':'바로 뛰기'}</h1>
           <button id="btn-new-career" onClick={()=>onDraft('CAREER')}>직접 만들기 <ChevronRight size={17}/></button>
         </div>
-        <div className={styles.poster} aria-live="polite"
+        {resume&&<div className={styles.poster} aria-live="polite"
           onTouchStart={e=>{const t=e.touches[0];touch.current={x:t.clientX,y:t.clientY}}}
           onTouchEnd={e=>{
             if(resume || !touch.current) return;
@@ -101,7 +104,7 @@ export function Kickoff({saved,week,onHall,onResume,onStart,onDraft}:Props) {
             <p>{resume?POSITION_LABELS[resume.position]+'　OVR '+resume.ovr:player.line}</p>
           </div>
           <StadiumPreview group={portrait.group} name={resume?.name??player.name}/>
-        </div>
+        </div>}
         {resume ? <div className={styles.current}>
           <strong>{resume.seasonYear} 시즌</strong><span>{next}</span>
         </div> : <div className={styles.lineup} role="group" aria-label="데뷔 선수 선택">
@@ -111,9 +114,10 @@ export function Kickoff({saved,week,onHall,onResume,onStart,onDraft}:Props) {
             {p.label}
           </button>)}
         </div>}
+        {!resume&&<Warmup key={player.position} create={playerCareer}/>}
         <button id={resume?'btn-resume-career':'btn-quick'} className="btn btn-primary btn-lg btn-block"
           onClick={resume?onResume:saved?()=>guard.current?.showModal():debut}>
-          {resume?'이어하기':player.name+(pick===0?'로':'으로')+' 데뷔하기'}
+          {resume?'이어하기':player.name+(pick===0?'로':'으로')+' 커리어 시작'}
         </button>
         {saved && <button className={styles.swap} onClick={()=>setChoosing(!choosing)}>
           {choosing?'기존 커리어로 돌아가기':'다른 선수로 시작하기'}

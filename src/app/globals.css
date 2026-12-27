@@ -406,3 +406,10 @@ progress::-webkit-progress-value {background:var(--blue)}
 }
 
 
+@media(max-width:400px){
+  .app-topbar-inner {gap:4px;padding-inline:14px 8px}
+  .topbar-btn {padding-inline:6px;white-space:nowrap;font-size:13px}
+  .app-topbar .brand-lockup {gap:4px;font-size:16px}
+  .app-topbar .phase-pill {font-size:11px;padding:3px 6px}
+}
+@media(max-width:345px){.app-topbar .brand-lockup .sport{display:none}}

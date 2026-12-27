@@ -186,6 +186,7 @@ export interface ClutchChoice {
 }
 
 export interface ClutchTurn {
+  penalty?:boolean;
   turnNumber: number;
   minute: number;
   situationTitle: string;
@@ -195,6 +196,8 @@ export interface ClutchTurn {
 }
 
 export interface ClutchTurnOutcome {
+  action?: import('./duel').Play;
+  special?:boolean;
   turnNumber: number;
   minute: number;
   chosenLabel: string;
@@ -211,6 +214,7 @@ export interface ClutchTurnOutcome {
 }
 
 export interface ClutchMatch {
+  opener?:boolean;
   id: string;
   competition: string;
   stageLabel: string;
@@ -314,6 +318,7 @@ export interface Objective {
   cost: string;
 }
 export interface SeasonRecord {
+  promotedTo?:string;
   report?: {
     goal: Objective;
     value: number;
@@ -395,6 +400,7 @@ export interface CareerSummary {
 }
 
 export interface CareerState {
+  trial?: {round:number; hits:number; done:boolean; results?:boolean[]};
   ambition?: Ambition;
   objective?: Objective;
   streak?: number;

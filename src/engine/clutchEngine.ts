@@ -1,3 +1,4 @@
+import { setup, judge, defending, type Attempt } from './duel';
 import { competition, identity } from './strategy';
 import { SeededRng } from './prng';
 import {
@@ -488,11 +489,14 @@ export function createClutchMatch(
 export function resolveClutchChoice(
   state: CareerState,
   choiceId: string,
-  rng: SeededRng
+  rng: SeededRng,
+  manual?: Attempt
 ): { match: ClutchMatch; injury?: InjuryState } {
   const match = structuredClone(state.activeClutchMatch!);
   const club = state.clubs[state.contract.clubId];
   const turn = match.turns[match.currentTurnIndex];
+  const live = manual && setup(state,match,0,manual.move,manual.special);
+  const verdict = live && manual && judge(live,manual);
   const choice = turn.choices.find((c) => c.id === choiceId) ?? turn.choices[0];
   const style = choice.styleTag ?? 'CLUTCH';
 
@@ -514,7 +518,27 @@ export function resolveClutchChoice(
     fatigueDelta = Math.max(4, Math.round(fatigueDelta * 0.7));
   }
 
-  if (roll < choice.successProb) {
+  if (verdict && live) {
+    const pass = live.kind === 'PASS';
+    const defence = defending(live.kind);
+    headline=verdict.title;
+    detail=verdict.reason;
+    fatigueDelta=11;
+    if(verdict.hit){
+      resultType='SUCCESS';
+      scoreDeltaFor=defence?0:1;
+      if(pass) match.assists++;
+      if(live.kind==='SHOT') match.goals++;
+      if(defence||pass) match.keyActions+=2;
+      ratingDelta=1.1;
+      trustDelta=pass?7:5;
+      reputationDelta=3;
+    } else {
+      scoreDeltaAgainst=defence?1:0;
+      ratingDelta=defence?-.6:-.3;
+      trustDelta=defence?-4:-2;
+    }
+  } else if (roll < choice.successProb) {
     resultType = 'SUCCESS';
     if (style === 'SAFE') {
       ratingDelta = 0.55;
@@ -633,7 +657,7 @@ export function resolveClutchChoice(
   }
 
   // Risk roll check (only applies to choices with riskProb > 0)
-  if (choice.riskProb > 0 && riskRoll < choice.riskProb && choice.riskType !== 'NONE') {
+  if (!manual && choice.riskProb > 0 && riskRoll < choice.riskProb && choice.riskType !== 'NONE') {
     if (choice.riskType === 'COUNTER' && !scoreDeltaAgainst) {
       scoreDeltaAgainst = 1;
       ratingDelta -= 0.5;
@@ -672,6 +696,15 @@ export function resolveClutchChoice(
     }
   }
 
+  if(turn.penalty){
+    const won=verdict?.hit??resultType==='SUCCESS';
+    scoreDeltaFor=won?1:0;
+    scoreDeltaAgainst=won?0:1;
+    match.goals=state.activeClutchMatch!.goals;
+    match.assists=state.activeClutchMatch!.assists;
+    headline=won?'승부차기 승리':'승부차기 패배';
+    if(!verdict)detail=won?'마지막 킥으로 우승을 확정했어요.':'마지막 킥에서 승부가 갈렸어요.';
+  }
   match.scoreFor += scoreDeltaFor;
   match.scoreAgainst += scoreDeltaAgainst;
   match.matchRating = clamp(Number((match.matchRating + ratingDelta).toFixed(1)), 4.0, 10.0);
@@ -682,7 +715,9 @@ export function resolveClutchChoice(
   match.outcomes.push({
     turnNumber: turn.turnNumber,
     minute: turn.minute,
-    chosenLabel: choice.label,
+    chosenLabel: live?.title ?? choice.label,
+    action: live?.kind,
+    special: live?.special,
     resultType,
     headline,
     detail,
@@ -697,6 +732,12 @@ export function resolveClutchChoice(
 
   if (match.sentOff || injuryTriggered || match.currentTurnIndex >= match.turns.length - 1) {
     if ((match.isAsianGamesFinal || match.stageLabel.includes('컵 결승')) && match.scoreFor === match.scoreAgainst) {
+      if(manual&&!turn.penalty&&!match.sentOff&&!injuryTriggered){
+        match.currentTurnIndex=match.turns.length;
+        match.turns.push({...turn,turnNumber:turn.turnNumber+1,minute:120,penalty:true,
+          situationTitle:'승부차기',description:'마지막 한 킥',choices:turn.choices.filter(c=>c.styleTag==='CLUTCH')});
+        return {match};
+      }
       if (rng.chance(match.matchRating >= 7.2 ? 0.68 : 0.42)) {
         match.scoreFor += 1;
       } else {

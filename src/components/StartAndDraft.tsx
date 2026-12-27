@@ -241,7 +241,7 @@ export function StartAndDraft({
         <p>{savedCareer.name} 선수의 {savedCareer.seasonYear} 시즌까지 기록은 되돌릴 수 없어요.</p>
         <button className="btn btn-secondary btn-block" onClick={()=>setConfirmOverwrite(false)}>취소하고 기존 커리어 유지</button>
       </div>}
-      <button id="btn-start-debut" className={'btn btn-lg btn-block '+(confirmOverwrite?'btn-danger':'btn-primary')} onClick={handleLaunch}>{confirmOverwrite?'기존 커리어 삭제하고 시작':'첫 시즌 준비하기'}</button>
+      <button id="btn-start-debut" className={'btn btn-lg btn-block '+(confirmOverwrite?'btn-danger':'btn-primary')} onClick={handleLaunch}>{confirmOverwrite?'기존 커리어 삭제하고 시작':'청백전 뛰기'}</button>
     </section>
   </main>;
 

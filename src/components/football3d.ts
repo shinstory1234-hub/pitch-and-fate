@@ -1,3 +1,4 @@
+import type { Frame } from '@/engine/duel';
 import * as T from 'three';
 import type { MatchPitchDot } from '@/engine/types';
 
@@ -112,8 +113,10 @@ function grass() {
   });
 }
 
-function stadium(data:Extract<SceneData,{kind:'pitch'}>) {
+function stadium(data:Extract<SceneData,{kind:'pitch'}>,live=false) {
   const ground=new T.Group();
+  const rigs=new Map<string,{root:T.Group;body:T.Group;legs:T.Group[];arms:T.Group[]}>();
+
   const sphere=new T.SphereGeometry(1,12,10),cube=new T.BoxGeometry(),tube=new T.CylinderGeometry(1,1,1,12);
   const materials=new Map<string,T.MeshLambertMaterial>();
   function shape(parent:T.Object3D,geo:T.BufferGeometry,color:string,x:number,y:number,z:number,w:number,h:number,d:number) {
@@ -198,9 +201,16 @@ function stadium(data:Extract<SceneData,{kind:'pitch'}>) {
     const obj=new T.Group();
     obj.position.set((d.x-50)*.48,0,(d.y-50)*.31);
     cameraTargets.push(obj.position.clone(),obj.position.clone().setY(me?3.6:2.65));
-    ground.add(obj);
+    const root=live?new T.Group():obj;
+    const legs:T.Group[]=[], arms:T.Group[]=[];
+    ground.add(root);
+    if(live) {
+      root.add(obj);
+      obj.position.set(0,0,0);
+      rigs.set(d.id,{root,body:obj,legs,arms});
+    }
     const shadow=new T.Mesh(new T.PlaneGeometry(isBall?1.06:2.34,isBall ? .75 : 1.52),shadowMat);
-    shadow.rotation.x=-Math.PI/2;shadow.position.set(isBall ? .04 : .21,.022,.11);obj.add(shadow);
+    shadow.rotation.x=-Math.PI/2;shadow.position.set(isBall ? .04 : .21,.022,.11);root.add(shadow);
     if(isBall){
       const ballMesh=matchBall('#142541',true);
       ballMesh.scale.setScalar(.39);ballMesh.position.y=.41;obj.add(ballMesh);
@@ -215,10 +225,14 @@ function stadium(data:Extract<SceneData,{kind:'pitch'}>) {
     obj.rotation.y=facing;
     const ring=new T.Mesh(new T.RingGeometry(me ? .76 : .58,me ? .93 : .64,36),
       new T.MeshBasicMaterial({color:me?'#ffe252':white,transparent:true,opacity:me?1:.8}));
-    ring.rotation.x=-Math.PI/2;ring.position.y=.035;obj.add(ring);
+    ring.rotation.x=-Math.PI/2;ring.position.y=.035;root.add(ring);
     // Stylized miniature figures. Each foot, shin and arm has a separate stance.
     for(const side of [-1,1]){
       const stride=side*(i%2?1:-1);
+      const leg=new T.Group(), arm=new T.Group();
+      leg.position.y=.88;arm.position.y=1.44;obj.add(leg,arm);
+      legs.push(leg);arms.push(arm);
+      const offset=obj.children.length;
       shape(obj,sphere,'#152135',side*.21,.12,.09+stride*.14,.16,.12,.27);
       shape(obj,tube,white,side*.21,.36,stride*.11,.12,.43,.12).rotation.x=-stride*.23;
       shape(obj,tube,skin,side*.20,.63,stride*.05,.145,.23,.145);
@@ -226,6 +240,11 @@ function stadium(data:Extract<SceneData,{kind:'pitch'}>) {
       shape(obj,sphere,shirt,side*.41,1.4,0,.18,.21,.2);
       shape(obj,tube,skin,side*.53,1.16,-stride*.1,.11,.46,.11).rotation.set(stride*.42,0,side*.43);
       shape(obj,sphere,skin,side*.61,.97,-stride*.19,.135,.15,.135);
+      obj.children.slice(offset).forEach((part,j)=>{
+        const joint=j<4?leg:arm;
+        part.position.y-=joint.position.y;
+        joint.add(part);
+      });
     }
     shape(obj,tube,shirt,0,1.23,0,.39,.61,.3);
     shape(obj,tube,white,0,1.55,0,.22,.065,.2);
@@ -236,6 +255,7 @@ function stadium(data:Extract<SceneData,{kind:'pitch'}>) {
       shape(obj,sphere,skin,.48*r,1.98,.02,.075,.12,.095);
       shape(obj,sphere,'#131f31',.18*r,1.98,.445,.046,.063,.031);
     }
+    if(live)continue;
     const label=paint(112,60,c=>{
       c.fillStyle=me?'#ffe252':'#122441df';c.beginPath();c.roundRect(1,1,110,58,21);c.fill();
       c.textAlign='center';c.textBaseline='middle';c.font='bold 36px sans-serif';
@@ -253,6 +273,11 @@ function stadium(data:Extract<SceneData,{kind:'pitch'}>) {
   for(const geometry of [cube,tube,sphere]) {
     const parts:T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>[]=[];
     ground.traverse(obj=>{
+      if(live){
+        let parent:T.Object3D|null=obj;
+        while(parent && parent.parent!==ground)parent=parent.parent;
+        if(parent && Array.from(rigs.values()).some(r=>r.root===parent)) return;
+      }
       if(obj instanceof T.Mesh && obj.geometry===geometry && !(obj instanceof T.InstancedMesh)) parts.push(obj);
     });
     const instances=new T.InstancedMesh(geometry,paintKit,parts.length);
@@ -279,7 +304,7 @@ function stadium(data:Extract<SceneData,{kind:'pitch'}>) {
       matchBallObject.position.addScaledVector(forward,.5-z);
     }
   }
-  return {ground,cameraTargets,separateBall};
+  return {ground,cameraTargets,separateBall,rigs};
 }
 
 function release(root:T.Object3D) {
@@ -396,4 +421,77 @@ export function attach(canvas:HTMLCanvasElement,initial:SceneData) {
     document.addEventListener('visibilitychange',request);
   } catch(error) {dispose();throw error}
   return {rotate,update,dispose};
+}
+
+// Same diorama, viewed from the shooting end. The projection matches the
+// touch layer and SVG fallback, so no gameplay math depends on WebGL.
+export function liveStadium(canvas:HTMLCanvasElement,team:string,away:string,defence:boolean,save:boolean) {
+  const context=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'low-power'});
+  if(!context)throw Error('No WebGL');
+  const renderer=new T.WebGLRenderer({canvas,context,antialias:true});
+  const scene=new T.Scene();
+  const cam=new T.OrthographicCamera(-6,6,2.64,-7.44,.1,120);
+  const sin=.69,cos=Math.sqrt(1-sin*sin);
+  cam.position.set(24-50*cos,50*sin,0);
+  cam.lookAt(24,0,0);
+  scene.background=new T.Color('#c5d9eb');
+  const light=new T.DirectionalLight('#fff9e9',2.25);
+  light.position.set(-6,8,4);
+  const fill=new T.DirectionalLight('#d8ecff',1.2);
+  fill.position.set(6,3,-4);
+  scene.add(light,fill,new T.HemisphereLight('#f5faff','#a9bba9',2));
+  const dots:MatchPitchDot[]=[
+    {id:'me',kind:'PLAYER',x:80,y:50},
+    {id:'keeper',kind:defence?'ALLY':'ENEMY',x:98,y:50,label:'GK'},
+    {id:'runner',kind:defence?'ENEMY':'ALLY',x:87,y:60},
+    {id:'back',kind:'ENEMY',x:90,y:50},
+    {id:'ball',kind:'BALL',x:85,y:50},
+  ];
+  const {ground,rigs}=stadium({kind:'pitch',dots,team,away,wide:false},true);
+  scene.add(ground);
+  const size=new ResizeObserver(resize);
+  let last:Frame|undefined;
+  function resize(){
+    const w=canvas.clientWidth;
+    if(!w)return;
+    const pw=Math.min(1000,Math.round(w*devicePixelRatio));
+    renderer.setSize(pw,Math.round(pw*.84),false);
+    if(last)renderer.render(scene,cam);
+  }
+  resize();size.observe(canvas);
+  function draw(frame:Frame) {
+    last=frame;
+    for(const id of Object.keys(frame) as (keyof Frame)[]){
+      const actor=frame[id],{root,body,legs,arms}=rigs.get(id)!;
+      root.visible=Math.abs(actor.x)<55;
+      if(!root.visible)continue;
+      root.position.set(24-actor.y*.12/sin,0,actor.x*.12);
+      const ball=id==='ball';
+      root.scale.setScalar(ball?.74:.68);
+      body.position.y=(actor.lift??0)*.12;
+      if(ball){
+        body.rotation.y=actor.x*.2;
+        // Keep the spinning ball centred above its ground shadow.
+        body.children[0].rotation.z=-actor.y*.5;
+        continue;
+      }
+      const keeper=id==='keeper'||(save&&id==='me');
+      const face=keeper||id==='back'||(defence&&id==='me')?-1:1;
+      const dive=Math.max(-1,Math.min(1,actor.dive??0));
+      body.rotation.set(dive*1.08,face*Math.PI/2,0,'XYZ');
+      body.position.y+=Math.abs(dive)*.32;
+      legs.forEach((leg,i)=>{
+        const stride=(i?1:-1)*Math.sin(actor.step??0);
+        leg.rotation.x=.44*stride-(i?1.2:0)*(actor.kick??0);
+        arms[i].rotation.x=-.4*stride;
+        arms[i].rotation.z=(i?1:-1)*(keeper?.65+Math.abs(dive)*.86:.12);
+      });
+    }
+    renderer.render(scene,cam);
+  }
+  function dispose(){
+    size.disconnect();release(scene);renderer.dispose();
+    if(!context?.isContextLost())renderer.forceContextLoss();
+  }
+  return {draw,dispose};
 }

@@ -1,3 +1,4 @@
+import { trialInfo, type Attempt } from './duel';
 import { identity } from './strategy';
 import { budget, competition, goals, review } from './strategy';
 import { generateMidseasonReactions, generateSeasonReactions } from './reactions';
@@ -410,7 +411,8 @@ function simulateHalfMetrics(
   const missed = Math.min(20,state.activeInjury?.weeksOut ?? 0);
   const available = 20 - missed;
   const apps = Math.round(clamp(duel.apps + rng.int(-2,2), 2, 20) * available / 20);
-  const starts = Math.round(apps * duel.share);
+  const bonus=state.half===1 && state.trial?.done ? trialInfo(state).starts : 0;
+  const starts = clamp(Math.round(apps * duel.share)+bonus,0,apps);
   if (state.activeInjury) {
     state.activeInjury.weeksOut -= missed;
     if (state.activeInjury.weeksOut <= 0) state.activeInjury = undefined;
@@ -658,7 +660,7 @@ function closeHalf(next:CareerState,sim:ReturnType<typeof simulateHalfMetrics>,r
 
 }
 
-export function startSeasonFirstHalf(state: CareerState): CareerState {
+export function startSeasonFirstHalf(state: CareerState, playOpener=false): CareerState {
   const next = structuredClone(state);
   const rng = new SeededRng(next.rngState);
 
@@ -679,7 +681,43 @@ export function startSeasonFirstHalf(state: CareerState): CareerState {
   next.clutchBonusRating = 0;
   next.lastEventMessage = undefined;
 
+  next.currentHalfMetrics=emptyMetrics();
+  next.currentHalfRatingSum=next.currentHalfApps=next.currentHalfStarts=0;
+  if(playOpener && !next.activeInjury){
+    const club=next.clubs[next.contract.clubId];
+    const opponents=Object.values(next.clubs).filter(c=>c.leagueId===club.leagueId&&c.id!==club.id);
+    if(opponents.length){
+      const opp=rng.pick(opponents);
+      const opening=createClutchMatch(next,rng,{
+        competition:LEAGUES[club.leagueId].name,
+        stageLabel:next.history.length===0?'프로 데뷔전':next.seasonsAtClub===0?'새 팀 첫 경기':'리그 개막전',
+        opponentName:opp.name,opponentShort:opp.shortName,opponentColor:opp.primaryColor,opponentStrength:opp.avgOvr
+      });
+      opening.opener=true;
+      opening.stakesText='오늘 평점과 감독 신뢰가 전반기 출전 기회에 반영돼요';
+      next.activeClutchMatch=opening;
+      next.phase='CLUTCH_MATCH';
+      next.rngState=rng.state;
+      return next;
+    }
+  }
+  return completeFirstHalf(next,rng);
+}
+
+function completeFirstHalf(next:CareerState,rng:SeededRng,opening?:NonNullable<CareerState['activeClutchMatch']>):CareerState {
   const sim = simulateHalfMetrics(next, rng);
+  if(opening){
+    // The opener is one of the twenty fixtures, even after an in-game injury.
+    sim.apps=Math.max(1,sim.apps);
+    sim.avgRating=Number(((sim.avgRating*(sim.apps-1)+opening.matchRating)/sim.apps).toFixed(2));
+    const m=next.currentHalfMetrics;
+    sim.metrics.goals+=m.goals;
+    sim.metrics.assists+=m.assists;
+    sim.metrics.keyPasses+=m.keyPasses;
+    sim.metrics.saves+=m.saves;
+    sim.metrics.tacklesWon+=m.tacklesWon;
+  }
+  next.trial=undefined;
 
   next.currentHalfApps = sim.apps;
   next.currentHalfStarts = sim.starts;
@@ -693,7 +731,7 @@ export function startSeasonFirstHalf(state: CareerState): CareerState {
 
   closeHalf(next, sim, rng);
 
-  // Generate midseason sports pulse & fan comments right away (no tedious 1st-half routine clutch!)
+
   const mid = generateMidseasonReactions(next, sim.avgRating, rng);
   next.midseasonHeadline = mid.headline;
   next.midseasonComments = mid.comments;
@@ -706,10 +744,11 @@ export function startSeasonFirstHalf(state: CareerState): CareerState {
   return next;
 }
 
-export function playClutchTurn(state: CareerState, choiceId: string): CareerState {
+export function playClutchTurn(state: CareerState, choiceId: string, manual?:Attempt): CareerState {
+  if(state.phase!=='CLUTCH_MATCH'||!state.activeClutchMatch||state.activeClutchMatch.completed)return state;
   const next = structuredClone(state);
   const rng = new SeededRng(next.rngState);
-  const { match, injury } = resolveClutchChoice(next, choiceId, rng);
+  const { match, injury } = resolveClutchChoice(next, choiceId, rng, manual);
   next.activeClutchMatch = match;
   if (injury) {
     if (!next.activeInjury || next.activeInjury.weeksOut < injury.weeksOut) next.activeInjury = injury;
@@ -759,7 +798,7 @@ export function finishClutchMatch(state: CareerState): CareerState {
     else next.leagueSwing = (next.leagueSwing ?? 0) + Math.sign(match.scoreFor - match.scoreAgainst);
   }
   const ratingBoost = (match.matchRating - 6.6) * 0.24;
-  next.clutchBonusRating += ratingBoost;
+  if(!match.opener)next.clutchBonusRating += ratingBoost;
   next.fatigue = clamp(next.fatigue + Math.round((100 - match.playerStamina) * 0.16), 0, 100);
   next.trust = clamp(
     next.trust + (match.trustDeltaTotal ?? Math.round((match.matchRating - 6.5) * 6)),
@@ -816,6 +855,8 @@ export function finishClutchMatch(state: CareerState): CareerState {
   }
 
   next.activeClutchMatch = undefined;
+
+  if(match.opener) return completeFirstHalf(next,rng,match);
 
   // Check if another clutch match is queued (e.g. Asian Games + Continental final)
   if (match.outcomes.some(o=>o.injuryTriggered)) next.pendingClutchQueue=[];
@@ -1066,7 +1107,7 @@ function runSecondHalf(state: CareerState, rng: SeededRng): CareerState {
     const sameLeague = Object.values(next.clubs).filter(
       (c) => c.leagueId === club.leagueId && c.id !== club.id
     );
-    const opp = sameLeague.length > 0 ? rng.pick(sameLeague) : club;
+    const opp = sameLeague.length > 0 ? rng.pick(sameLeague) : {name:league.name+' 올스타',shortName:'ALL',primaryColor:'#1555bb',avgOvr:club.avgOvr};
     queue.push(
       createClutchMatch(next, rng, {
         competition: league.name,
@@ -1232,6 +1273,17 @@ function finalizeSeason(state: CareerState, rng: SeededRng): CareerState {
     headline: seasonReaction.headline,
     tone: avgRating >= 7.2 || seasonTrophies.length > 0 ? 'POSITIVE' : avgRating < 6.4 ? 'CRITICAL' : 'NEUTRAL',
   });
+  // Preserve the completed season's division in history. The club itself
+  // moves up for future seasons, including when the player goes elsewhere.
+  const upper=club.leagueId==='kr_d2'?'kr_d1':club.leagueId==='eu_championship'?'en_prime':undefined;
+  if(upper && leagueFinish<=2){
+    record.promotedTo=LEAGUES[upper].name;
+    club.leagueId=upper;
+    club.reputation=Math.max(club.reputation+5,LEAGUES[upper].reputation-10);
+    club.avgOvr+=4;
+    next.news.unshift({id:'promotion_'+next.seasonYear,seasonYear:next.seasonYear,phaseLabel:'시즌 결산',
+      source:'리그 소식',headline:club.name+', '+league.name+' '+leagueFinish+'위로 '+record.promotedTo+' 승격',tone:'POSITIVE'});
+  }
   next.history.push(record);
   const milestone=identity(next,report.goal.kind);
   if(milestone.count===3 && report.value>=report.goal.target) {

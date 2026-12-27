@@ -48,7 +48,7 @@ export function getCareerLadder(state: CareerState): CareerLadderInfo {
   } else if (isEuro && league.tier <= 2) {
     step = 2;
     nextHint = '유럽 무대에서 증명하고 5대 리그 빅클럽(OVR 80+) 주전을 따내세요';
-  } else if (league.tier <= 2) {
+  } else if (club.leagueId === 'kr_d1') {
     step = 1;
     nextHint = '리그 정상급 활약으로 유럽 구단의 영입 제안을 끌어내세요';
   }

@@ -96,3 +96,10 @@
 @media(prefers-reduced-motion:reduce) {
   .art {animation:none}
 }
+.selection .lineup {margin:0 0 12px}
+.selection .lineup button span {aspect-ratio:1.42;background-size:cover;background-position:75% 20%;opacity:.86}
+.selection .lineup button[aria-pressed=true] span {opacity:1}
+@media(min-width:901px) and (max-height:900px) {
+ .layout{grid-template-columns:.92fr 1.12fr}
+ .selection .lineup button span {aspect-ratio:1.72}
+}
