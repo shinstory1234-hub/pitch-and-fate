@@ -34,8 +34,8 @@ export function goals(s: CareerState): Objective[] {
     { kind:'TEAM', title:rank < 2 ? '선발 도전' : '주전 굳히기', unit:'선발', target:[3,10,21,29][rank],
       reward:rank < 3 ? '팀 내 입지 한 단계 상승' : '신뢰 +10, 명성 +4', cost:'미달 시 신뢰 -4' },
     { kind:'SCOUT', title:'이적 도전', unit, target, reward:'명성 +7, 여름 영입 관심 증가', cost:'미달 시 명성 -3' },
-    { kind:'CRAFT', title:'큰 경기의 승부사', unit:'빅매치 평점 7.5 이상', target:1,
-      reward:'다음 시즌 빅매치 성공률 +5%p', cost:'미달 시 폼 -1' },
+    { kind:'CRAFT', title:'큰 경기의 승부사', unit:'결승·큰 경기 승리', target:1,
+      reward:'명성 +5, 폼 상승', cost:'미달 시 폼 -1' },
   ];
 }
 
@@ -96,7 +96,7 @@ export function identity(s:CareerState, kind:Ambition) {
   const labels={
     TEAM:['라커룸 리더','반시즌 출전 전망 +1경기'],
     SCOUT:['협상의 달인','계약 협상 한도 +6점'],
-    CRAFT:['승부사','빅매치 마지막 턴 성공률 +6%p']
+    CRAFT:['승부사','결승·큰 경기 활약 보너스']
   };
   const [name,bonus]=labels[kind];
   return {name,bonus,count,earned:count>=3};

@@ -70,8 +70,8 @@ const FORMATION_ROWS: Position[][] = [
 
 const DIFFICULTY_OPTIONS: { id: Difficulty; label: string; mult: string; desc: string }[] = [
   { id: 'PRO', label: '프로', mult: '1.0x', desc: '처음 플레이할 때 추천해요' },
-  { id: 'WORLD_CLASS', label: '월드클래스', mult: '1.15x', desc: '평점과 성공률이 조금 낮아져요' },
-  { id: 'HARDCORE', label: '하드코어', mult: '1.45x', desc: '부상이 잦아지고 성공률이 낮아져요' },
+  { id: 'WORLD_CLASS', label: '월드클래스', mult: '1.15x', desc: '평점 기준과 주전 경쟁이 더 치열해져요' },
+  { id: 'HARDCORE', label: '하드코어', mult: '1.45x', desc: '부상이 잦아지고 주전 경쟁이 혹독해져요' },
 ];
 
 export function StartAndDraft({

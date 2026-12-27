@@ -23,7 +23,6 @@ import {
   handleWinterDecision,
   openNegotiationForOffer,
   openRenewalNegotiation,
-  playClutchTurn,
   playFullSeason,
   quickSimClutchMatch,
   resolveCrisisOption,
@@ -60,7 +59,6 @@ import {
   getStatLabels,
   statsToArray,
 } from '@/engine/worldData';
-import { ClutchMatchView } from './ClutchMatchView';
 import { NegotiationView } from './NegotiationView';
 import { RadarChart } from './RadarChart';
 import { RetiredSummaryView } from './RetiredSummaryView';
@@ -132,6 +130,20 @@ export function GameShell() {
     }
   };
 
+  const sanitizeCareer = (loaded: CareerState): CareerState => {
+    let cur = loaded;
+    if (cur.phase === 'CLUTCH_MATCH' && cur.activeClutchMatch) {
+      cur = finishClutchMatch(quickSimClutchMatch(cur));
+    }
+    if (cur.phase === 'WINTER_WINDOW') {
+      cur = handleWinterDecision(cur, 'PROCEED');
+      if (cur.phase === 'CLUTCH_MATCH' && cur.activeClutchMatch) {
+        cur = finishClutchMatch(quickSimClutchMatch(cur));
+      }
+    }
+    return cur;
+  };
+
   /* ==================== LANDING / DRAFT ==================== */
   if (!career) {
     return (
@@ -141,10 +153,11 @@ export function GameShell() {
           hallOfFame={hallOfFame}
           onResume={() => {
             if (savedCareer) {
+              const cleaned = sanitizeCareer(savedCareer);
               setActiveTab('PLAY');
               setMobileSection('PLAY');
-              setCareer(savedCareer);
-              window.scrollTo(0,0);
+              commitCareer(cleaned);
+              window.scrollTo(0, 0);
             }
           }}
           onStartCareer={(newCareer) => {
@@ -512,17 +525,6 @@ export function GameShell() {
 
   /* ==================== MAIN PLAY STAGE ==================== */
   const renderPlayStage = () => {
-    if (career.phase === 'CLUTCH_MATCH' && career.activeClutchMatch) {
-      return (
-        <ClutchMatchView
-          state={career}
-          onChoose={(choiceId) => commitCareer(playClutchTurn(career, choiceId))}
-          onQuickSim={() => commitCareer(quickSimClutchMatch(career))}
-          onFinish={() => commitCareer(finishClutchMatch(career))}
-        />
-      );
-    }
-
     if (career.phase === 'NEGOTIATION' && career.activeNegotiation) {
       return (
         <NegotiationView
