@@ -132,9 +132,10 @@ assert.deepEqual(summer(winter(s)),summer(winter(structuredClone(s))));
     while (cur.phase !== 'RETIRED' && seasons < 30) {
       cur.trainingPreset = cur.fatigue > 58 ? 'RECOVERY' : seed % 2 === 0 ? 'INTENSE' : 'BALANCED';
       cur = sim.playFullSeason(cur);
-      if (cur.phase === 'CLUTCH_MATCH') cur = play(cur);
+      assert.notEqual(cur.phase, 'CLUTCH_MATCH', 'playFullSeason must never force probability-bar CLUTCH_MATCH');
       if (cur.phase === 'CRISIS_EVENT') {
-        if (cur.activeCrisis?.category === 'RARE') rareCount++;
+        assert.equal(cur.activeCrisis?.category, 'RARE', 'playFullSeason should only pause for deterministic RARE hidden events');
+        rareCount++;
         cur = sim.resolveCrisisOption(cur, cur.activeCrisis.options[0].id);
       }
       if (cur.phase === 'RETIRED') break;
@@ -150,9 +151,9 @@ assert.deepEqual(summer(winter(s)),summer(winter(structuredClone(s))));
       }
       const offer = cur.pendingOffers.find((o) => !o.blockedByClub && (leagueTier === 5 || o.squadRole !== 'BENCH'));
       if (offer && (leagueTier === 5 && cur.contract.yearsLeft === 0 || cur.ovr >= cur.clubs[cur.contract.clubId].avgOvr + 2)) {
-        cur = agree(sim.openNegotiationForOffer(cur, offer, false));
+        cur = sim.acceptOfferImmediately(cur, offer);
       } else if (cur.contract.yearsLeft <= 0) {
-        if (leagueTier === 5) cur = agree(sim.openNegotiationForOffer(cur, cur.pendingOffers[0], false));
+        if (leagueTier === 5) cur = sim.acceptOfferImmediately(cur, cur.pendingOffers[0]);
         else cur = agree(sim.openRenewalNegotiation(cur));
       } else {
         cur = sim.stayAtCurrentClubSummer(cur);

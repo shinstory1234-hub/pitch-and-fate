@@ -851,60 +851,50 @@ export function playFullSeason(state: CareerState): CareerState {
   const club = next.clubs[next.contract.clubId];
   const league = LEAGUES[club.leagueId];
 
-  // Priority 1: Conditional Hidden Rare Events!
-  const rareEvent = maybeGenerateHiddenRareEvent(next, rng);
-  if (rareEvent) {
-    if (rareEvent.rareEventId) {
-      next.triggeredRareEvents = [...(next.triggeredRareEvents ?? []), rareEvent.rareEventId];
-    }
-    next.activeCrisis = rareEvent;
-    next.phase = 'CRISIS_EVENT';
-    next.rngState = rng.state;
-    next.diagnostics = computeDiagnostics(next);
-    return next;
-  }
-
-  // Priority 2: Genuine Climax Matches (Only high-stakes finals!)
-  const queue = [];
+  // Resolve major finals directly from squad strength, player OVR, form & traits (NO probability-bar minigame!)
   if (sim2.apps > 0 && !sim2.injuryMsg) {
-    // 2a. Asian Games Final (Korean military exemption)
+    const bigGameBoost =
+      (next.growthArchetype === 'BIG_GAME_MONSTER' ? 6 : 0) +
+      (next.traits.includes('BIG_GAME_HUNTER') ? 5 : 0) +
+      next.form * 2;
+
+    // 1. Asian Games Final (KR military exemption at age 22 or 25)
     if (
       next.nationality === 'KR' &&
       next.militaryStatus === 'PENDING' &&
       (next.age === 22 || next.age === 25) &&
       next.ovr >= 62
     ) {
-      queue.push(
-        createClutchMatch(next, rng, {
-          competition: '아시안게임 남자축구',
-          stageLabel: '아시안게임 결승전 (승리 시 병역 특례!)',
-          opponentName: '일본 U23 대표팀',
-          opponentShort: 'JPN',
-          opponentColor: '#1B3E80',
-          opponentStrength: 74,
-          isInternational: true,
-          isAsianGamesFinal: true,
-        })
-      );
+      const teamPower = (next.ovr + 72) / 2 + bigGameBoost;
+      const wonAG = teamPower + rng.int(-6, 8) >= 75;
+      const scoreFor = wonAG ? rng.int(2, 3) : rng.int(0, 1);
+      const scoreAgainst = wonAG ? rng.int(0, scoreFor - 1) : rng.int(scoreFor + 1, 3);
+      if (wonAG) {
+        next.militaryStatus = 'EXEMPT';
+        next.trophies.push(`${next.seasonYear} 아시안게임 금메달`);
+        next.reputation = clamp(next.reputation + 8, 10, 100);
+        next.streak = (next.streak ?? 0) + 1;
+        next.news.unshift({
+          id: `ag_gold_${next.seasonYear}`,
+          seasonYear: next.seasonYear,
+          phaseLabel: '대표팀',
+          source: '대한체육특보',
+          headline: `[경축] ${next.name}, 아시안게임 결승 한일전 승리(${scoreFor}:${scoreAgainst})! 병역 특례 확정`,
+          tone: 'POSITIVE',
+        });
+      } else {
+        next.news.unshift({
+          id: `ag_silver_${next.seasonYear}`,
+          seasonYear: next.seasonYear,
+          phaseLabel: '대표팀',
+          source: '대한체육특보',
+          headline: `${next.name}, 아시안게임 결승 석패(${scoreFor}:${scoreAgainst})… 병역 면제 무산`,
+          tone: 'CRITICAL',
+        });
+      }
     }
 
-    // 2b. High School National Championship Final (age 17 showcase before pro entry!)
-    if (league.tier === 5 && next.age === 17) {
-      const oppPool = Object.values(next.clubs).filter((c) => c.leagueId === 'kr_youth' && c.id !== club.id);
-      const opp = oppPool.length > 0 ? rng.pick(oppPool) : club;
-      queue.push(
-        createClutchMatch(next, rng, {
-          competition: '전국 고교 선수권',
-          stageLabel: '전국 고교 대회 결승 (프로 스카우트 총출동)',
-          opponentName: opp.name,
-          opponentShort: opp.shortName,
-          opponentColor: opp.primaryColor,
-          opponentStrength: opp.avgOvr + 2,
-        })
-      );
-    }
-
-    // 2c. Continental Cup Final (Champions / Europa / Asian)
+    // 2. Continental Cup Final (Champions / Europa / Asian)
     const reachedFinal =
       club.continentalCup !== 'NONE' &&
       rng.chance(clamp(0.18 + (sim2.avgRating - 6.7) * 0.16 + (club.avgOvr - 76) * 0.008, 0.06, 0.52));
@@ -919,55 +909,80 @@ export function playFullSeason(state: CareerState): CareerState {
         (c) => c.continentalCup === club.continentalCup && c.id !== club.id
       );
       const opp = topClubs.length > 0 ? rng.pick(topClubs) : club;
-      queue.push(
-        createClutchMatch(next, rng, {
-          competition: cupName,
-          stageLabel: `${cupName} 결승`,
-          opponentName: opp.name,
-          opponentShort: opp.shortName,
-          opponentColor: opp.primaryColor,
-          opponentStrength: opp.avgOvr + 2,
-        })
-      );
+      const myStrength = (club.avgOvr * 0.6 + next.ovr * 0.4) + bigGameBoost;
+      const wonCup = myStrength + rng.int(-7, 8) >= opp.avgOvr + 1;
+      next.cupResult = wonCup;
+      if (wonCup) {
+        next.streak = (next.streak ?? 0) + 1;
+        next.reputation = clamp(next.reputation + 6, 10, 100);
+        if (next.positionGroup === 'FW' || next.positionGroup === 'MF') {
+          next.currentHalfMetrics.goals += 1;
+        }
+        next.news.unshift({
+          id: `cup_win_${next.seasonYear}`,
+          seasonYear: next.seasonYear,
+          phaseLabel: '결승',
+          source: '유럽 특보',
+          headline: `🏆 ${next.name}, ${cupName} 결승 ${opp.name}전 승리! 빅이어를 들어올리다`,
+          tone: 'POSITIVE',
+        });
+        // BIG_GAME_MONSTER hidden archetype discovery on big final win!
+        if (next.growthArchetype === 'BIG_GAME_MONSTER') {
+          next.hiddenPotential = Math.min(99, next.hiddenPotential + 1);
+          const statCap = next.age < 24 ? 94 : 99;
+          const arr = statsToArray(next.stats);
+          arr[next.focusStats[0]] = Math.min(Math.max(statCap, arr[next.focusStats[0]]), arr[next.focusStats[0]] + 2);
+          next.stats = arrayToStats(arr);
+          next.ovr = calculateOvr(next.position, next.stats);
+          next.peakOvr = Math.max(next.peakOvr, next.ovr);
+          discoverArchetype(next);
+        }
+      } else {
+        next.news.unshift({
+          id: `cup_loss_${next.seasonYear}`,
+          seasonYear: next.seasonYear,
+          phaseLabel: '결승',
+          source: '매치데이 리포트',
+          headline: `${next.name}, ${cupName} 결승에서 ${opp.name}에 분패 (준우승)`,
+          tone: 'NEUTRAL',
+        });
+      }
     }
 
-    // 2d. 4-Year World Cup Knockout Stage (if called up to national team!)
-    const isWorldCupYear = (next.seasonYear - 2026) % 4 === 0 && next.seasonYear >= 2026;
-    const ntThreshold = next.nationality === 'KR' || next.nationality === 'JP' ? 68 : 78;
-    if (isWorldCupYear && league.tier <= 4 && next.ovr >= ntThreshold && queue.length === 0) {
-      queue.push(
-        createClutchMatch(next, rng, {
-          competition: `${next.seasonYear} 월드컵`,
-          stageLabel: '월드컵 토너먼트 결전',
-          opponentName: rng.pick(['브라질 대표팀', '프랑스 대표팀', '스페인 대표팀', '독일 대표팀']),
-          opponentShort: 'WC',
-          opponentColor: '#1d4ed8',
-          opponentStrength: 85,
-          isInternational: true,
-        })
-      );
+    // 3. High School National Final showcase (age 17)
+    if (league.tier === 5 && next.age === 17) {
+      const wonHS = next.ovr + bigGameBoost + rng.int(-5, 7) >= 51;
+      if (wonHS) {
+        next.trophies.push(`${next.seasonYear} 전국 고교 선수권 우승`);
+        next.reputation = clamp(next.reputation + 5, 10, 100);
+        next.streak = (next.streak ?? 0) + 1;
+        if (next.growthArchetype === 'BIG_GAME_MONSTER') {
+          discoverArchetype(next);
+        }
+      }
+    }
+
+    // 4. Strong clutch season triggers BIG_GAME_MONSTER discovery naturally
+    if (next.growthArchetype === 'BIG_GAME_MONSTER' && sim2.avgRating >= 7.5 && next.age >= 19) {
+      next.hiddenPotential = Math.min(99, next.hiddenPotential + 1);
+      discoverArchetype(next);
     }
   }
 
-  if (queue.length > 0) {
-    next.activeClutchMatch = queue.shift();
-    next.pendingClutchQueue = queue;
-    next.phase = 'CLUTCH_MATCH';
-    next.rngState = rng.state;
-    next.diagnostics = computeDiagnostics(next);
-    return next;
-  }
-
-  // Priority 3: Occasional major career event (~20% of pro seasons so traits/sacking still happen organically!)
-  if (league.tier <= 4 && rng.chance(0.2)) {
-    next.activeCrisis = generateCrisisEvent(next, rng);
+  // Only pause for genuine Conditional Hidden Rare Events (100% deterministic narrative choices, zero probability bars!)
+  const rareEvent = maybeGenerateHiddenRareEvent(next, rng);
+  if (rareEvent) {
+    if (rareEvent.rareEventId) {
+      next.triggeredRareEvents = [...(next.triggeredRareEvents ?? []), rareEvent.rareEventId];
+    }
+    next.activeCrisis = rareEvent;
     next.phase = 'CRISIS_EVENT';
     next.rngState = rng.state;
     next.diagnostics = computeDiagnostics(next);
     return next;
   }
 
-  // Routine season (~65%): 1-button instant jump straight to Season Recap & Offers!
+  // Straight to explosive single-screen Season Recap & Offers in ONE click!
   return finalizeSeason(next, rng);
 }
 
@@ -1826,6 +1841,19 @@ export function openNegotiationForOffer(
   next.activeNegotiation = startNegotiation(next, offer, isRenewal);
   next.phase = 'NEGOTIATION';
   return next;
+}
+
+export function acceptOfferImmediately(state: CareerState, offer: TransferOffer): CareerState {
+  if (offer.blockedByClub) return state;
+  const opened = openNegotiationForOffer(state, offer, false);
+  const agreed = advanceNegotiation(
+    opened,
+    offer.baseWage,
+    offer.years,
+    offer.buyout,
+    offer.squadRole
+  );
+  return completeNegotiation(agreed);
 }
 
 export function openRenewalNegotiation(state: CareerState): CareerState {

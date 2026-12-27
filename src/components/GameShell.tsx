@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { getEffectiveCompatibility } from '@/engine/eventsAndTransfers';
 import {
+  acceptOfferImmediately,
   advanceNegotiation,
   completeNegotiation,
   finishClutchMatch,
@@ -1037,14 +1038,24 @@ export function GameShell() {
                         </div>
                       </div>
 
-                      <button
-                        id={`btn-offer-neg-${idx}`}
-                        className={`btn ${isYouthGraduating ? 'btn-primary' : 'btn-secondary'} btn-sm`}
-                        disabled={offer.blockedByClub}
-                        onClick={() => commitCareer(openNegotiationForOffer(career, offer, false))}
-                      >
-                        협상
-                      </button>
+                      <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                        <button
+                          id={`btn-offer-accept-${idx}`}
+                          className={`btn ${isYouthGraduating ? 'btn-primary' : 'btn-amber'} btn-sm`}
+                          disabled={offer.blockedByClub}
+                          onClick={() => commitCareer(acceptOfferImmediately(career, offer))}
+                        >
+                          입단
+                        </button>
+                        <button
+                          id={`btn-offer-neg-${idx}`}
+                          className="btn btn-secondary btn-sm"
+                          disabled={offer.blockedByClub}
+                          onClick={() => commitCareer(openNegotiationForOffer(career, offer, false))}
+                        >
+                          협상
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
