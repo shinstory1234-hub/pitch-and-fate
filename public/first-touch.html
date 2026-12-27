@@ -1,0 +1,1766 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#080e24" />
+    <meta name="robots" content="noindex" />
+    <title>첫 터치 / Pitch & Fate</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #060c21;
+        color: white;
+      }
+      body {
+        font-family:
+          Pretendard,
+          -apple-system,
+          BlinkMacSystemFont,
+          'Apple SD Gothic Neo',
+          'Noto Sans CJK KR',
+          'Malgun Gothic',
+          sans-serif;
+        font-weight: 600;
+        letter-spacing: -0.045em;
+        word-break: keep-all;
+        -webkit-tap-highlight-color: transparent;
+        overflow: hidden;
+      }
+      #app {
+        width: 100%;
+        height: 100svh;
+        height: 100dvh;
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+      }
+      canvas {
+        image-rendering: pixelated;
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: -4;
+      }
+      #app:after {
+        pointer-events: none;
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -3;
+        background:
+          linear-gradient(
+            to bottom,
+            rgba(0, 5, 30, 0.58),
+            transparent 18%,
+            transparent 58%,
+            rgba(4, 8, 25, 0.15) 65%,
+            rgba(4, 9, 27, 0.86) 78%,
+            #060b1d 97%
+          ),
+          radial-gradient(ellipse 80% 86% at 50% 42%, transparent 54%, #0107219c);
+      }
+      #scan {
+        pointer-events: none;
+        position: absolute;
+        inset: 0;
+        z-index: -2;
+        background: repeating-linear-gradient(transparent 0 2px, #080b240f 2px 3px);
+      }
+      button {
+        color: inherit;
+        cursor: pointer;
+        letter-spacing: inherit;
+        background: none;
+        font: inherit;
+        padding: 0;
+        border: 0;
+        touch-action: manipulation;
+      }
+      button:focus-visible {
+        outline: 3px solid white;
+        outline-offset: 4px;
+      }
+      header {
+        position: absolute;
+        inset: max(20px, env(safe-area-inset-top)) 4% auto;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        z-index: 2;
+      }
+      #logo {
+        font:
+          1000 italic 21px/1 Arial,
+          sans-serif;
+        letter-spacing: -1.5px;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        height: 35px;
+        text-shadow: 2px 2px #151848;
+      }
+      #logo i {
+        display: block;
+        width: 7px;
+        height: 15px;
+        background: #5effbd;
+        transform: skew(-18deg);
+        margin-right: 15px;
+        box-shadow:
+          5px 0 0 -1px #192353,
+          9px 0 #5effbd;
+      }
+      #mute {
+        width: 42px;
+        height: 38px;
+        display: grid;
+        place-items: center;
+      }
+      #mute svg {
+        width: 23px;
+        fill: white;
+      }
+      #hud {
+        position: absolute;
+        top: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        text-align: center;
+        white-space: nowrap;
+        filter: drop-shadow(0 3px 0 #080c256b);
+      }
+      #teams {
+        background: #101939;
+        display: flex;
+        align-items: center;
+        font-weight: 850;
+        font-size: 16px;
+        gap: 12px;
+        line-height: 38px;
+        border-left: 5px solid var(--kit, #64ffbb);
+        border-right: 5px solid #ff4e52;
+        padding: 0 15px;
+        clip-path: polygon(0 0, 100% 0, 100% 82%, 97% 100%, 3% 100%, 0 82%);
+      }
+      #score {
+        font:
+          1000 23px/38px Arial,
+          sans-serif;
+        color: #0c1833;
+        background: white;
+        min-width: 74px;
+        letter-spacing: 1px;
+        box-shadow: inset 0 -3px #bec8ea;
+      }
+      #time {
+        margin: auto;
+        display: inline-block;
+        font: bold 14px/24px monospace;
+        letter-spacing: 0.025em;
+        background: #ffb75f;
+        color: #29162c;
+        padding: 0 11px;
+      }
+      #moment {
+        position: absolute;
+        bottom: max(4.7%, calc(8px + env(safe-area-inset-bottom)));
+        width: min(92%, 656px);
+        left: 50%;
+        transform: translateX(-50%);
+        text-shadow: 0 2px 7px #061025;
+        text-align: center;
+        transition: opacity 0.16s;
+      }
+      #moment.sleep {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #tag {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 8px;
+        font-size: clamp(12px, 1.8vh, 16px);
+        color: #70ffc5;
+        font-weight: 750;
+      }
+      #tag:before {
+        content: '';
+        height: 8px;
+        width: 8px;
+        background: currentColor;
+        box-shadow: 0 0 13px #5bffc6bd;
+      }
+      h1 {
+        margin: 0.18em 0 0.35em;
+        font-size: clamp(25px, min(4.2vh, 6.8vw), 42px);
+        font-weight: 900;
+        letter-spacing: -0.06em;
+        line-height: 1.28;
+      }
+      p {
+        font-size: clamp(14px, 1.94vh, 18px);
+        margin: 0 auto 1.1em;
+        line-height: 1.55;
+        color: #d7e5ee;
+        font-weight: 500;
+        max-width: 540px;
+      }
+      p:empty {
+        display: none;
+      }
+      #choices {
+        display: flex;
+        justify-content: center;
+        gap: 12px;
+        margin-top: clamp(12px, 2.2vh, 20px);
+      }
+      #choices button {
+        position: relative;
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.65em;
+        background: #172545;
+        color: #fff;
+        border: 2px solid #7788ae;
+        border-bottom: 5px solid #455581;
+        box-shadow: 0 3px 0 #010a1a;
+        min-height: clamp(56px, 8.5svh, 84px);
+        padding: 7px 4px;
+        clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+        transition:
+          transform 0.1s,
+          filter 0.15s;
+      }
+      #choices button:first-child {
+        background: #63ffbc;
+        border-color: #acffda;
+        border-bottom-color: #1eae88;
+        color: #042839;
+      }
+      #choices button:only-child {
+        max-width: 400px;
+      }
+      #choices button[data-risk='true'] small {
+        opacity: 0.67;
+      }
+      #choices button[data-risk='true'] svg {
+        opacity: 0.52;
+      }
+      #choices button:active {
+        transform: translateY(3px);
+      }
+      #choices button:focus-visible {
+        filter: brightness(1.25);
+        box-shadow: 0 0 0 4px #ffce61 inset;
+        outline: none;
+      }
+      #choices div {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        align-items: flex-start;
+      }
+      #choices svg {
+        width: clamp(25px, 4vh, 38px);
+        height: auto;
+      }
+      b {
+        font-size: clamp(16px, min(2.5vh, 4.35vw), 22px);
+        font-weight: 900;
+        line-height: 1.35;
+      }
+      small {
+        font-size: clamp(11px, min(1.6vh, 3.1vw), 14px);
+        opacity: 0.83;
+        line-height: 1.3;
+        font-weight: 600;
+      }
+      #shout {
+        position: absolute;
+        top: 48%;
+        left: 50%;
+        transform: translate(-50%, -50%) rotate(-5deg);
+        font:
+          italic 1000 clamp(46px, 11vw, 132px)/1 Arial,
+          sans-serif;
+        color: #fffaa2;
+        letter-spacing: -0.055em;
+        text-shadow:
+          3px 4px #e76526,
+          6px 7px #0e1737;
+        white-space: nowrap;
+      }
+      #shout:not(:empty) {
+        animation: boom 0.22s cubic-bezier(0.17, 0.91, 0.5, 1.5);
+      }
+      @keyframes boom {
+        from {
+          scale: 0.5;
+          opacity: 0;
+        }
+      }
+      @media (hover: hover) {
+        #choices button:hover {
+          filter: brightness(1.13);
+          transform: translateY(-3px);
+        }
+      }
+      @media (max-width: 640px) {
+        header {
+          inset: max(16px, env(safe-area-inset-top)) 12px auto;
+        }
+        #logo {
+          font-size: 17px;
+          margin-left: 4px;
+        }
+        #logo i {
+          width: 5px;
+          height: 12px;
+          margin-right: 10px;
+          box-shadow: 6px 0 #5effbd;
+        }
+        #teams {
+          font-size: 14px;
+          gap: 9px;
+          line-height: 33px;
+          padding: 0 10px;
+        }
+        #score {
+          min-width: 60px;
+          font:
+            900 20px/33px Arial,
+            sans-serif;
+        }
+        #time {
+          font-size: 13px;
+          line-height: 22px;
+        }
+        #choices {
+          gap: 8px;
+        }
+        #choices button {
+          gap: 0.43em;
+        }
+        #choices svg {
+          width: 25px;
+        }
+        #moment {
+          bottom: max(4.9%, calc(env(safe-area-inset-bottom) + 12px));
+        }
+      }
+      @media (max-height: 650px) {
+        #moment {
+          bottom: 3%;
+        }
+        #choices {
+          margin-top: 9px;
+        }
+        h1 {
+          font-size: 22px;
+        }
+        p {
+          font-size: 13px;
+          margin-bottom: 6px;
+        }
+        #choices button {
+          min-height: 49px;
+        }
+        #tag {
+          font-size: 12px;
+        }
+        header {
+          top: 9px;
+        }
+      }
+      @media (max-height: 520px) and (orientation: landscape) {
+        #moment {
+          display: grid;
+          grid-template-columns: 1fr 1.08fr;
+          gap: 0 18px;
+          align-items: center;
+          max-width: 900px;
+          text-align: left;
+        }
+        #tag {
+          justify-content: start;
+        }
+        #choices {
+          grid-area: 1/2/4/3;
+        }
+        #choices svg,
+        #logo i {
+          display: none;
+        }
+        #choices button {
+          min-height: 54px;
+        }
+        h1 {
+          font-size: 18px;
+          margin: 2px 0;
+        }
+        p {
+          font-size: 12px;
+          margin: 0;
+        }
+        #teams,
+        #score {
+          font-size: 14px;
+          line-height: 26px;
+        }
+        #time {
+          font-size: 12px;
+          line-height: 18px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="app">
+      <canvas id="stadium" aria-label="등번호 37번이 골문 앞에서 공을 받았습니다."></canvas>
+      <div id="scan"></div>
+      <header>
+        <div id="logo"><i></i>P&amp;F</div>
+        <div id="hud">
+          <div id="teams">
+            <span id="home">인천</span><span id="score">1 : 1</span><span id="away">수원</span>
+          </div>
+          <div id="time">90′ +3</div>
+        </div>
+        <button id="mute" aria-label="소리 켜기"></button>
+      </header>
+      <div id="shout" aria-live="polite"></div>
+      <section id="moment" aria-live="polite">
+        <div id="tag"></div>
+        <h1></h1>
+        <p></p>
+        <div id="choices"></div>
+      </section>
+    </main>
+    <script>
+      'use strict';
+      const $ = (q) => document.querySelector(q),
+        screenCanvas = $('#stadium'),
+        ctx = screenCanvas.getContext('2d', { alpha: false });
+      const layers = [0, 1].map(() => document.createElement('canvas'));
+      let c = ctx,
+        W,
+        H = 400,
+        mid,
+        seed = 11,
+        night = 0,
+        kit = 0,
+        visitor = 1,
+        pace = 0,
+        anim = null,
+        stage = 'debut';
+      const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+      const pick = (l) => l[Math.floor(rand() * l.length)],
+        R = Math.round,
+        S = Math.sin;
+      const clamp = (x) => Math.max(0, Math.min(1, x)),
+        mix = (x, y, r) => x + (y - x) * r;
+      function box(x, y, w, h, col) {
+        c.fillStyle = col;
+        c.fillRect(R(x), R(y), R(w), R(h));
+      }
+      function dot(x, y, col) {
+        box(x, y, 1, 1, col);
+      }
+      function line(x1, y1, x2, y2, col, d = 1) {
+        const n = Math.max(Math.abs(R(x1) - R(x2)), Math.abs(R(y1) - R(y2)), 1);
+        c.fillStyle = col;
+        for (let i = 0; i <= n; i++) c.fillRect(R(mix(x1, x2, i / n)), R(mix(y1, y2, i / n)), d, d);
+      }
+      function poly(col, ...a) {
+        let low = 9999,
+          hi = -9999;
+        for (let j = 1; j < a.length; j += 2) {
+          low = Math.min(low, a[j]);
+          hi = Math.max(hi, a[j]);
+        }
+        c.fillStyle = col;
+        for (let y = low; y < hi; y++) {
+          let xs = [];
+          for (let i = 0; i < a.length; i += 2) {
+            let j = (i + 2) % a.length;
+            if (a[i + 1] > y != a[j + 1] > y)
+              xs.push(R(a[i] + ((a[j] - a[i]) * (y - a[i + 1])) / (a[j + 1] - a[i + 1])));
+          }
+          xs.sort((a, b) => a - b);
+          for (let k = 0; k < xs.length; k += 2) c.fillRect(xs[k], y, xs[k + 1] - xs[k], 1);
+        }
+      }
+      function oval(x, y, rx, ry, col) {
+        for (let j = -R(ry); j <= R(ry); j++) {
+          let v = R(rx * Math.sqrt(clamp(1 - (j / ry) ** 2)));
+          box(x - v, y + j, 2 * v + 1, 1, col);
+        }
+      }
+      function grad(y, h, stops) {
+        let g = c.createLinearGradient(0, y, 0, y + h);
+        stops.forEach((s, i) => g.addColorStop(i / (stops.length - 1), s));
+        box(-mid, y, W, h, g);
+      }
+      function glow(x, y, r, col) {
+        let g = c.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, col);
+        g.addColorStop(1, col.slice(0, 7) + '00');
+        box(x - r, y - r, 2 * r, 2 * r, g);
+      }
+      function tower(x, y, n) {
+        c.save();
+        c.translate(x, y);
+        c.scale(n, n);
+        for (let i = 0; i < 9; i++) {
+          line(-3, i * 7, 3, i * 7 + 7, '#222344');
+          line(3, i * 7, -3, i * 7 + 7, '#292747');
+        }
+        box(-4, 1, 2, 60, '#101b33');
+        box(3, 1, 2, 60, '#101b33');
+        box(-13, -7, 27, 13, '#151939');
+        box(-12, -8, 25, 1, '#8b89bd');
+        glow(0, 0, 38, '#9bdbffad');
+        for (let i = -11; i < 13; i += 4)
+          for (let j = -5; j < 5; j += 4) {
+            box(i, j, 3, 3, '#ecffff');
+            box(i, j + 3, 3, 1, '#98caff');
+          }
+        glow(0, 0, 19, '#fffadcab');
+        c.restore();
+      }
+      function skyline() {
+        grad(
+          0,
+          122,
+          night
+            ? ['#050f26', '#182654', '#224c80', '#497c99', '#a497a0']
+            : ['#191942', '#494393', '#b95d91', '#ff916d', '#ffcf88'],
+        );
+        for (let i = 0; i < W / 2; i++) dot(rand() * W - mid, rand() * 70, '#fffdda8c');
+        if (!night) {
+          glow(32, 83, 68, '#ffbd5fdd');
+          oval(32, 83, 12, 12, '#fff9ba');
+          box(15, 86, 34, 1, '#ffca80');
+        }
+        for (let i = 0; i < W / 6; i++) {
+          let x = R(W * rand() - mid),
+            y = R(25 + rand() * 71),
+            l = R(11 + rand() * 38);
+          let col = night ? '#26295988' : y < 56 ? '#472c7088' : '#9e447988';
+          for (let k = 0; k < l; k += 2) {
+            let t = S((k / l) * Math.PI);
+            box(x + k, y - R((1 + rand() * 2) * t), 3, 1 + R(2 * t), col);
+            if (rand() > 0.52) box(x + k, y + 2, 4, 1, night ? '#769ce35c' : '#ffac92a1');
+          }
+          box(x - 6, y + 3, l * 0.78, 1, night ? '#5479b561' : '#ffae948a');
+        }
+        for (let j = 0; j < 2; j++)
+          for (let x = -mid; x < mid;) {
+            const w = R(3 + rand() * 10),
+              h = R(5 + rand() * 19),
+              y = 115 - h + j * 6;
+            box(x, y, w, h, j ? '#222343' : '#49406a');
+            box(x + 1, y - 2, w * 0.49, 2, j ? '#292544' : '#51466c');
+            if (rand() < 0.34) box(x + 2, y - 7, 1, 7, '#403661');
+            for (let r = y + 2; r < 114; r += 3)
+              for (let u = x + 2; u < x + w - 1; u += 3)
+                if (rand() > 0.5) dot(u, r, pick(['#ffcf83', '#ef957a', '#91b4e0']));
+            x += w + 1;
+          }
+        box(-19, 68, 1, 42, '#34304d');
+        box(-21, 81, 5, 21, '#34304d');
+        box(-23, 79, 9, 5, '#292642');
+        box(-23, 80, 9, 1, '#f49b7e');
+        box(-19, 67, 1, 1, '#fffab4');
+        for (let j of [-1, 1]) {
+          tower(71 * j, 58, 1);
+          tower(163 * j, 43, 2);
+          tower(313 * j, 25, 2);
+        }
+      }
+      const palettes = [
+        ['#fffdeb', '#9ed9dc', '#539ab5', '#243966', '#0f1d40', '#22e5ac'],
+        ['#ff6156', '#e52d42', '#aa1836', '#6a1c42', '#2a1339', '#ffcf79'],
+        ['#69acff', '#2864f6', '#2041b2', '#1a266f', '#0c1641', '#fff2ad'],
+        ['#ffca47', '#fb8537', '#db4430', '#932445', '#321536', '#fbf9da'],
+      ];
+      function ground() {
+        const upper = night ? '#0c1638' : '#171633';
+        const shift = (x) => R(Math.min(52, (x / 32) ** 2));
+        for (let x = -mid; x < mid; x++) {
+          const roof = 96 - shift(x);
+          box(x, roof, 1, 164 - roof, upper);
+          box(x, roof - 2, 1, 2, '#353354');
+          box(x, roof - 3, 1, 1, night ? '#658bd9' : '#ffb381');
+          box(x, roof + 5, 1, 1, '#455683');
+          box(x, roof + 7, 1, 2, '#0c1133');
+          if (x % 7) box(x, roof + 3, 1, 1, '#e4dbee');
+          if (x % 18 === 0) line(x, roof + 1, x * 0.92, 148, '#364064', 2);
+        }
+        for (let x = -mid; x < mid; x += 2) {
+          const roof = 96 - shift(x);
+          for (let y = roof + 10; y < 151; y += 2) {
+            let z = R(rand()),
+              a = R(x + rand()),
+              b = y + z;
+            if (rand() < 0.28) continue;
+            let cl =
+              rand() < 0.64
+                ? pick(['#34527b', '#514368', '#2b3563', '#445895', '#344467'])
+                : pick(['#fbc4a1', '#ab7c9a', '#f7eee4', '#fe8672', '#7ae7cf', '#97a7cc']);
+            box(a, b, 1 + z, 1, cl);
+          }
+          const rail = R(124 - shift(x) * 0.56);
+          box(x, rail, 2, 5, '#0c1435');
+          box(x, rail, 2, 1, '#546888');
+          box(x, rail + 2, 2, 1, x % 36 === 0 ? '#ffeeaf' : '#5055a4');
+        }
+        for (let x = -mid; x < mid; x += 62) {
+          let y = 143 - shift(x) * 0.25;
+          line(x, y - 1, x + 32, y - 1, '#17182d');
+          box(x, y, 32, 5, x > 0 ? '#a52c45' : '#166981');
+          box(x + 1, y, 30, 1, '#efd8ac');
+          for (let j = 2; j < 29; j += 4) box(x + j, y + 2, 2, 2, '#f2d8bf');
+        }
+        box(-mid, 150, W, 11, '#161535');
+        box(-mid, 151, W, 1, '#adb5c4');
+        box(-mid, 153, W, 6, '#23326a');
+        for (let x = -mid + 4; x < mid; x += 66) {
+          c.fillStyle = pick(['#ff9390', '#91f1d2', '#ffde8a']);
+          c.font = '900 italic 6px monospace';
+          c.fillText('PITCH  &  FATE', x, 158);
+          for (let j = 0; j < 3; j++) line(x + 54 + j * 3, 154, x + 51 + j * 3, 158, '#92deea');
+        }
+        grad(
+          161,
+          H - 161,
+          night ? ['#28b578', '#117655', '#164a47', '#0a1d32'] : ['#68d186', '#1fa576', '#0c6660', '#102744'],
+        );
+        let y = 161;
+        for (let h of [4, 5, 7, 9, 13, 18, 26, 37, 52, 80]) {
+          box(-mid, y, W, h, h % 2 ? '#00665335' : '#a4e05918');
+          y += h;
+        }
+        for (let i = 0; i < 18 * W; i++) {
+          let x = R(rand() * W - mid),
+            y = R(162 + rand() * 190);
+          box(x, y, 1 + Math.floor((rand() * (y - 135)) / 22), 1, rand() < 0.48 ? '#003e422a' : '#cff89e2d');
+        }
+        box(-mid, 165, W, 1, '#d4f99e');
+        for (let j of [-1, 1]) {
+          line(j * 70, 165, j * 93, 184, '#dcffc2');
+          line(j * 139, 165, j * 302, 242, '#f4fbdb', 2);
+        }
+        box(-93, 184, 187, 1, '#e1ffd0');
+        box(-302, 241, 604, 2, '#c1f8bd');
+        oval(0, 211, 3, 1, '#e8ffe5');
+        for (let x = -87; x < 88; x++) {
+          let y = R(241 + 35 * Math.sqrt(clamp(1 - (x / 87) ** 2)));
+          box(x, y, 2, 2, '#cdf7bc');
+        }
+        for (let j of [-1, 1]) {
+          poly('#fbffcb0d', j * 69, 59, j * 73, 59, j * 180, 237, j * -34, 235);
+          glow(71 * j, 59, 49, '#b6dfff55');
+          glow(163 * j, 43, 94, '#b6dfff55');
+        }
+      }
+      function net() {
+        box(-42, 135, 85, 29, '#bed0de39');
+        for (let x = -42; x <= 42; x += 3) box(x, 136, 1, 28, '#cdecfc8c');
+        for (let y = 136; y < 164; y += 3) box(-42, y, 85, 1, '#d6effa8c');
+        for (let i of [-1, 1]) {
+          line(45 * i, 134, 42 * i, 136, '#e9ffff');
+          line(i * 45, 165, i * 42, 163, '#d1edeb');
+          box(i * 45 - 1, 133, 2, 33, '#faffff');
+          box(i * 45, 133, 1, 33, '#d4deee');
+        }
+        box(-46, 132, 92, 2, '#fff');
+        box(-45, 134, 90, 1, '#a8cada');
+      }
+      function resetView() {
+        let ratio = innerWidth / innerHeight;
+        H = Math.max(400, R(192 / ratio));
+        W = 2 * Math.ceil((H * ratio) / 2);
+        mid = W / 2;
+        screenCanvas.width = W;
+        screenCanvas.height = H;
+        ctx.imageSmoothingEnabled = false;
+        layers.forEach((a, i) => {
+          a.width = W;
+          a.height = H;
+          c = a.getContext('2d');
+          c.translate(mid, 0);
+          night = i;
+          seed = 127;
+          skyline();
+          ground();
+          net();
+        });
+        c = ctx;
+      }
+      const digits = [
+        '1111100110011001100110011111',
+        '0010011000100010001000100111',
+        '1111000100011111100010001111',
+        '1111000100010111000100011111',
+        '1001100110011111000100010001',
+        '1111100010001111000100011111',
+        '1111100010001111100110011111',
+        '1111000100010010001001000100',
+        '1111100110011111100110011111',
+        '1111100110011111000100011111',
+      ];
+      function num(n, x, y, d, color, lean = 0) {
+        for (let j = 0; j < ('' + n).length; j++) {
+          let bits = digits[('' + n)[j]];
+          for (let i = 0; i < 28; i++)
+            if (bits[i] == '1')
+              box(
+                x + j * 5 * d + (i % 4) * d + lean * (6 - Math.floor(i / 4)),
+                y + Math.floor(i / 4) * d,
+                d,
+                d,
+                color,
+              );
+        }
+      }
+      function hero(x, y, t, kick, step) {
+        const [w, a, b, m, ink, mint] = palettes[kit],
+          dark = '#0c1230',
+          deep = '#302040',
+          lit = '#ffcf91',
+          skin = '#e88a64',
+          rust = '#ab4b4c',
+          shade = '#692f44',
+          boot = '#ff5346',
+          numcol = kit === 0 ? ink : '#fffce6';
+        c.save();
+        c.translate(R(x), R(y - 123));
+        // Legs and studs
+        poly(
+          dark,
+          -17,
+          70,
+          -3,
+          71,
+          -8,
+          85,
+          -19,
+          98,
+          -22,
+          110,
+          -18,
+          119,
+          -22,
+          123,
+          -37,
+          123,
+          -39,
+          120,
+          -34,
+          113,
+          -30,
+          94,
+          -25,
+          85,
+        );
+        poly(rust, -17, 73, -7, 76, -13, 87, -23, 98, -28, 95, -25, 87);
+        poly(skin, -16, 76, -9, 77, -14, 87, -22, 94, -24, 89);
+        line(-27, 92, -19, 80, lit);
+        poly(a, -28, 93, -20, 96, -24, 113, -33, 114);
+        poly(w, -27, 94, -22, 97, -27, 111, -31, 112);
+        line(-29, 97, -22, 99, ink, 2);
+        line(-30, 100, -23, 102, mint);
+        poly(boot, -34, 113, -25, 111, -20, 118, -22, 121, -37, 121);
+        box(-36, 119, 14, 2, '#f68b43');
+        line(-31, 115, -24, 117, w, 2);
+        box(-32, 121, 3, 2, dark);
+        c.save();
+        c.translate(6, 76);
+        c.rotate(-kick * 0.97 + step * 0.12);
+        c.translate(-6, -76);
+        poly(dark, 0, 73, 14, 71, 18, 90, 15, 110, 26, 115, 26, 119, 10, 120, 6, 116, 6, 104, 3, 96, 5, 89);
+        poly(shade, 2, 75, 13, 74, 16, 89, 12, 96, 6, 96, 7, 88);
+        poly(skin, 7, 76, 13, 76, 15, 89, 12, 92, 9, 87);
+        line(13, 80, 15, 89, lit);
+        poly(a, 5, 94, 16, 92, 13, 111, 8, 113);
+        poly(w, 9, 96, 15, 95, 12, 110, 11, 111);
+        box(6, 96, 10, 2, ink);
+        box(7, 99, 8, 1, mint);
+        poly(boot, 8, 111, 14, 109, 18, 113, 24, 116, 24, 118, 10, 118, 8, 116);
+        box(9, 116, 14, 2, '#ff9853');
+        line(15, 115, 18, 113, w);
+        c.restore();
+        // Shorts
+        poly(dark, -15, 56, 13, 54, 17, 76, 4, 81, 0, 77, -5, 83, -23, 77);
+        poly(m, -14, 58, 12, 57, 15, 73, 4, 76, -1, 70, -7, 80, -20, 75);
+        poly(ink, -11, 60, 7, 57, 11, 62, 4, 64, 10, 67, 0, 68, -9, 77, -16, 74, -8, 67, -14, 67);
+        line(-15, 62, -21, 75, a, 2);
+        line(-13, 63, -18, 75, mint);
+        line(12, 60, 15, 72, b);
+        line(3, 78, 15, 74, mint);
+        c.translate(R(2 * kick), R(Math.sin(t * 2.2) * 0.74 + kick * 3));
+        // Forearms
+        poly(dark, -18, 33, -15, 44, -27, 55, -34, 60, -40, 61, -43, 56, -32, 50, -26, 43);
+        poly(rust, -21, 40, -18, 44, -28, 54, -37, 59, -41, 57, -30, 51);
+        poly(skin, -25, 41, -21, 44, -29, 52, -37, 54, -33, 51);
+        line(-36, 53, -27, 45, lit);
+        line(-40, 56, -36, 54, lit);
+        poly(dark, 20, 34, 26, 37, 31, 47, 43, 50, 48, 54, 45, 59, 39, 57, 26, 55, 19, 47);
+        poly(rust, 21, 42, 26, 41, 29, 49, 42, 52, 46, 54, 44, 57, 27, 53);
+        poly(skin, 23, 43, 26, 41, 29, 48, 42, 51, 39, 54, 28, 51);
+        line(29, 48, 42, 51, lit);
+        line(41, 52, 44, 54, lit);
+        box(34, 50, 3, 5, w);
+        box(34, 53, 3, 2, a);
+        // Shirt
+        poly(
+          dark,
+          -7,
+          23,
+          10,
+          19,
+          23,
+          24,
+          29,
+          39,
+          20,
+          45,
+          17,
+          40,
+          13,
+          54,
+          16,
+          61,
+          8,
+          63,
+          -17,
+          64,
+          -17,
+          60,
+          -14,
+          48,
+          -16,
+          43,
+          -21,
+          48,
+          -29,
+          41,
+          -23,
+          29,
+        );
+        poly(
+          b,
+          -6,
+          24,
+          10,
+          21,
+          21,
+          25,
+          27,
+          38,
+          20,
+          43,
+          16,
+          36,
+          11,
+          55,
+          14,
+          60,
+          -15,
+          62,
+          -12,
+          47,
+          -16,
+          39,
+          -21,
+          46,
+          -27,
+          40,
+          -21,
+          29,
+        );
+        poly(
+          a,
+          -6,
+          24,
+          11,
+          22,
+          21,
+          25,
+          26,
+          35,
+          21,
+          38,
+          17,
+          32,
+          12,
+          53,
+          -9,
+          58,
+          -3,
+          54,
+          -13,
+          55,
+          -11,
+          43,
+          -17,
+          34,
+          -25,
+          40,
+          -21,
+          30,
+        );
+        poly(
+          w,
+          -5,
+          24,
+          9,
+          22,
+          21,
+          25,
+          24,
+          31,
+          17,
+          28,
+          14,
+          35,
+          9,
+          49,
+          1,
+          52,
+          5,
+          48,
+          -8,
+          50,
+          -11,
+          37,
+          -15,
+          34,
+          -23,
+          35,
+          -19,
+          29,
+        );
+        line(-23, 32, -10, 25, mint, 2);
+        line(-19, 29, -9, 24, w);
+        line(12, 23, 21, 26, mint, 2);
+        line(21, 26, 25, 34, '#fff7b8');
+        line(-26, 39, -20, 44, ink, 2);
+        line(20, 40, 26, 36, ink, 2);
+        line(-14, 59, 9, 55, b);
+        line(6, 58, 12, 57, w);
+        poly(m, -5, 22, 10, 20, 10, 24, 5, 29, -1, 28, -6, 25);
+        poly(rust, -4, 17, 9, 15, 8, 23, 4, 26, -3, 24);
+        line(-4, 23, 3, 26, mint);
+        num(37, -9, 34, 2, numcol, 0.4);
+        for (let j = 0; j < 6; j++) box(-6 + j * 2, 30, 1, 2, numcol);
+        // Face and windblown hair
+        poly(dark, -5, 10, 15, 6, 17, 12, 16, 14, 18, 18, 16, 19, 15, 23, 11, 24, 6, 22, -2, 20);
+        poly(skin, 4, 11, 15, 10, 14, 15, 16, 18, 14, 19, 14, 22, 11, 23, 5, 20);
+        line(15, 11, 15, 16, lit);
+        box(13, 15, 2, 2, dark);
+        line(12, 21, 14, 20, lit);
+        poly(
+          dark,
+          -6,
+          24,
+          -6,
+          21,
+          -12,
+          23,
+          -9,
+          17,
+          -14,
+          16,
+          -10,
+          12,
+          -15,
+          11,
+          -8,
+          8,
+          -10,
+          4,
+          -5,
+          5,
+          0,
+          1,
+          5,
+          2,
+          9,
+          0,
+          9,
+          3,
+          16,
+          2,
+          14,
+          5,
+          21,
+          6,
+          18,
+          9,
+          20,
+          12,
+          14,
+          11,
+          11,
+          14,
+          9,
+          12,
+          9,
+          18,
+          6,
+          18,
+          6,
+          21,
+          0,
+          21,
+          -3,
+          24,
+        );
+        poly(
+          '#23234b',
+          -11,
+          10,
+          -5,
+          7,
+          -7,
+          6,
+          -3,
+          6,
+          2,
+          2,
+          2,
+          5,
+          8,
+          2,
+          7,
+          5,
+          13,
+          3,
+          11,
+          6,
+          18,
+          7,
+          12,
+          8,
+          8,
+          11,
+          4,
+          10,
+          0,
+          13,
+          0,
+          11,
+          -7,
+          15,
+          -5,
+          11,
+        );
+        poly('#45417a', -6, 9, 0, 5, 4, 6, 8, 4, 7, 7, 13, 6, 8, 9, 2, 8, -2, 10, 0, 7);
+        line(-10, 10, -6, 8, '#85bbec');
+        line(-7, 6, -2, 4, '#9ad4fd');
+        line(9, 4, 15, 3, '#ffb176');
+        line(13, 6, 18, 6, '#ffc27f');
+        box(5, 14, 3, 4, rust);
+        box(5, 14, 2, 2, lit);
+        box(8, 18, 1, 3, lit);
+        c.restore();
+      }
+      function player(x, y, n, k, front, arm = 0, dive = 0, run = 0, no = 9) {
+        const [a, b, d, m, ink, str] = palettes[k],
+          black = '#0c1532',
+          skin = '#ffb881',
+          shadow = '#bb6151';
+        c.save();
+        c.translate(R(x), R(y));
+        c.scale(n / 2, n / 2);
+        if (dive) c.rotate(dive);
+        for (let i of [-1, 1]) {
+          c.save();
+          c.scale(i, 1);
+          let v = R(7 + run * i);
+          poly(
+            black,
+            1,
+            -17,
+            8,
+            -17,
+            v + 3,
+            -10,
+            v + 2,
+            -4,
+            v + 6,
+            -2,
+            v + 6,
+            0,
+            v - 2,
+            0,
+            v - 3,
+            -3,
+            v - 3,
+            -9,
+          );
+          line(4, -16, v, -10, shadow, 2);
+          line(6, -15, v + 1, -10, skin);
+          line(v - 2, -9, v, -4, b, 2);
+          line(v, -9, v, -4, a);
+          box(v - 2, -8, 4, 1, ink);
+          box(v, -3, 4, 1, str);
+          if (arm && i === 1) {
+            poly(black, 7, -34, 13, -37, 15, -47, 19, -49, 20, -46, 18, -34, 10, -27);
+            line(10, -32, 15, -36, shadow, 3);
+            line(15, -36, 17, -46, skin, 2);
+            box(16, -47, 3, 3, skin);
+            box(15, -43, 4, 2, a);
+          } else {
+            let p = R(14 - run * i),
+              j = dive ? -41 : -21;
+            line(9, -29, p, j, black, 4);
+            line(10, -29, p + 1, j, shadow, 2);
+            line(11, -28, p + 2, j, skin);
+            box(p, j - 1, 3, 4, k === 3 ? '#fffeda' : skin);
+          }
+          c.restore();
+        }
+        poly(black, -8, -25, 9, -25, 11, -16, 3, -14, 0, -16, -5, -14, -11, -16);
+        poly(m, -7, -24, 7, -24, 8, -17, 3, -16, 1, -20, -5, -16, -9, -17);
+        line(-8, -23, -9, -18, b);
+        line(7, -23, 8, -17, b);
+        poly(black, -6, -37, 6, -37, 11, -35, 14, -28, 9, -26, 7, -23, -7, -22, -9, -27, -14, -28, -11, -35);
+        poly(
+          d,
+          -4,
+          -36,
+          5,
+          -36,
+          10,
+          -34,
+          12,
+          -29,
+          8,
+          -28,
+          6,
+          -30,
+          6,
+          -24,
+          -7,
+          -23,
+          -6,
+          -30,
+          -9,
+          -28,
+          -12,
+          -29,
+          -9,
+          -34,
+        );
+        poly(
+          b,
+          -4,
+          -36,
+          6,
+          -36,
+          10,
+          -34,
+          12,
+          -30,
+          7,
+          -32,
+          6,
+          -27,
+          0,
+          -25,
+          -6,
+          -26,
+          -7,
+          -32,
+          -12,
+          -30,
+          -9,
+          -34,
+        );
+        poly(a, -7, -34, -3, -36, 6, -35, 9, -33, 6, -33, 4, -28, -3, -27, -6, -32, -10, -32);
+        line(-10, -34, -5, -36, str);
+        line(5, -36, 10, -34, str);
+        box(-2, -37, 5, 3, shadow);
+        if (!front) num(no, no > 9 ? -4 : -2, -33, 1, kit === 0 ? ink : '#faffcd');
+        else {
+          box(-6, -32, 3, 2, str);
+          line(-3, -34, 0, -32, m);
+          line(0, -32, 3, -34, m);
+        }
+        poly(
+          black,
+          -6,
+          -38,
+          -8,
+          -44,
+          -5,
+          -43,
+          -6,
+          -47,
+          -2,
+          -47,
+          0,
+          -49,
+          4,
+          -47,
+          7,
+          -47,
+          6,
+          -44,
+          8,
+          -43,
+          6,
+          -38,
+          3,
+          -36,
+          -4,
+          -36,
+        );
+        poly('#393153', -6, -44, -3, -46, 1, -47, 5, -46, 3, -45, 6, -44, 1, -44, 0, -42, -2, -44);
+        box(-6, -40, 2, 2, shadow);
+        box(5, -40, 2, 2, skin);
+        if (front) {
+          poly(shadow, -5, -41, 4, -42, 5, -39, 3, -36, -3, -36);
+          poly(skin, -3, -42, 4, -42, 4, -38, 1, -37, -3, -38);
+          box(-4, -41, 2, 1, black);
+          box(2, -41, 2, 1, black);
+        } else {
+          box(-3, -37, 6, 1, shadow);
+          box(4, -45, 2, 1, '#a9645b');
+        }
+        c.restore();
+      }
+      function ball(x, y, r, spin) {
+        c.save();
+        c.translate(R(x), R(y));
+        oval(0, 0, r + 1, r + 1, '#112144');
+        oval(0, 0, r, r, '#aad1e4');
+        oval(0, -1, r, r - 1, '#fffde5');
+        for (let i = 0; i < 5; i++)
+          oval(
+            R(S(i * 1.257 + spin) * r * 0.82),
+            R(Math.cos(i * 1.257 + spin) * r * 0.82),
+            r * 0.19,
+            r * 0.19,
+            '#112144',
+          );
+        oval(0, 0, r * 0.32, r * 0.32, '#122549');
+        c.restore();
+      }
+      function flag(x, y, col, t) {
+        box(x, y, 1, 16, '#122443');
+        for (let a = 0; a < 14; a++) {
+          let j = R(S(a * 0.43 + t * 4));
+          box(x + a, y + j, 1, 7, col);
+          box(x + a, y + 2 + j, 1, 2, '#fff9df');
+        }
+      }
+      function sparkle(x, y, n, col) {
+        box(x - n, y, 2 * n + 1, 1, col);
+        box(x, y - n, 1, 2 * n + 1, col);
+        dot(x, y, '#fff');
+      }
+      function live(t) {
+        for (let j = 0; j < 10; j++) {
+          let x = (j - 5) * 49 + 21;
+          flag(x, 114 - R(Math.min(42, (x / 34) ** 2)), x > 0 ? '#ee4047' : '#149784', t + j);
+        }
+        for (let i = 0; i < 50; i++) {
+          const x = R(S(i * 824) * W * 0.5),
+            z = S(i * 429 + t * 4);
+          if (z > 0.968)
+            sparkle(
+              x,
+              139 - R((S(i * 63) + 1) * 12) - R(Math.min(30, (x / 38) ** 2)),
+              z > 0.99 ? 2 : 1,
+              '#cbf5ff',
+            );
+        }
+        for (let j of [-1, 1]) {
+          sparkle(j * 71 + R(S(t * 0.65) * 8), 57, 4, '#ffffd194');
+          glow(j * 71, 57, 20, '#fffdcc35');
+        }
+      }
+      const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches;
+      const teams = ['인천', '수원', '서울', '광주'];
+      let g = {},
+        choices = [],
+        sound = false,
+        audioCtx,
+        points = [1, 1],
+        frameTime = 0;
+      function world(t) {
+        const a = anim,
+          dt = a ? (performance.now() - a.at) / 1000 : 0;
+        const u = a ? clamp((dt - 0.18) / 0.72) : 0,
+          v = a ? clamp((dt - 0.84) / 0.62) : 0,
+          pass = a && a.kind === 'pass',
+          win = a && a.won;
+        let z = reduced ? 1 : 1 + 1.24 * (1 - (1 - u) ** 2);
+        if (a && dt > 1.92) z = mix(z, 1, clamp((dt - 1.92) * 2.2));
+        const shot = a ? a.target : 0,
+          d = pass ? v : u;
+        const keeperX = a
+          ? mix(a.keeper, win ? -Math.sign(shot) * 9 : shot * 0.85, clamp((d - 0.45) * 2.1))
+          : 8 * S(t * 1.6);
+        const tx = 61 + R(2 * S(t * 2.3)),
+          ty = 197 + R(S(t * 3.1));
+        const hx = -34 + R(6 * S(clamp(dt / 0.42) * Math.PI)) - R(33 * clamp(u * 2)),
+          hy = 274;
+        c.save();
+        c.translate(mid, R((H - 400) * 0.5));
+        const after = stage === 'contract' || stage === 'end';
+        if (stage !== 'debut') c.translate(0, -17);
+        if (after) z = 1.28;
+        if (pass && !reduced) c.translate(-R(66 * S(((u + v) * Math.PI) / 2)), 0);
+        c.translate(0, 154);
+        c.scale(z, z);
+        c.translate(0, -154);
+        c.drawImage(layers[pace], -mid, 0);
+        live(t);
+        if (after) {
+          glow(0, 148, 77, g.lastWin ? '#ffe8966e' : '#72c6ff4c');
+          c.save();
+          c.translate(0, 233);
+          c.scale(1.15, 1.15);
+          oval(-6, 0, 36, 4, '#052336a0');
+          hero(0, 0, t, 0, 0);
+          c.restore();
+          if (g.lastWin && !reduced) confetti(t);
+          c.restore();
+          return;
+        }
+        const cue = readField(t);
+        if (!a) {
+          const labels = $('#choices').querySelectorAll('small');
+          const s = cue.side === 1 ? '오른쪽' : '왼쪽';
+          const one = cue.kick ? s + ' 구석이 비었다' : s + '을 막고 있다';
+          const two = cue.pass ? (stage === 'debut' ? '득점왕이 노마크' : '동료가 노마크') : '수비가 붙었다';
+          if (labels[0].textContent !== one) labels[0].textContent = one;
+          if (labels[1].textContent !== two) labels[1].textContent = two;
+          labels[0].parentNode.parentNode.dataset.risk = String(!cue.kick);
+          labels[1].parentNode.parentNode.dataset.risk = String(!cue.pass);
+        }
+        const shadow = (x, y, n) => oval(x, y, n * 6, n, '#0923417d');
+        const dive = clamp((d - 0.52) * 2.4),
+          dir = (win ? -1 : 1) * Math.sign(shot);
+        shadow(keeperX, 165, 1);
+        player(keeperX - dir * R(10 * S(dive)), 165, 1, kit === 3 ? 2 : 3, 1, 0, dir * dive * 1.1);
+        for (const [x, y, f, k] of [
+          [-102, 175, 1, visitor],
+          [110, 189, 0, kit],
+          [-143, 206, 1, visitor],
+          [156, 212, 1, visitor],
+          [-207, 249, 0, kit],
+          [228, 268, 1, visitor],
+        ]) {
+          let n = y > 235 ? 3 : y > 182 ? 2 : 1;
+          shadow(x, y, n);
+          player(x, y, n, k, f, 0, 0, R(S(t * 4)), x < 0 ? 8 : 14);
+        }
+        let dx = 28 - R(u * 11) + R(S(t * 1.3) * 16);
+        shadow(dx, 182, 1);
+        player(dx, 182, 1, visitor, 1, 0, 0, R(S(t * 3)));
+        shadow(-70, 191, 1);
+        player(-70, 191, 1, visitor, 1);
+        const mate = stage === 'final' || (stage === 'return' && g.loan) ? 18 : 9;
+        shadow(tx, ty, 2);
+        player(tx, ty, 2, kit, 0, pass ? v < 0.1 : 1, 0, R(S(t * 4)), mate);
+        if (stage === 'final') {
+          shadow(-14, 205, 2);
+          player(-14, 205, 2, visitor, 0, 0, 0, 0, 9);
+        }
+        if (!a && stage !== 'done' && stage !== 'contract' && stage !== 'end') {
+          const y = 134 + R(S(t * 4) * 1.6);
+          for (let j = 0; j <= 4; j++) box(tx - j, y + 4 - j, 2 * j + 1, 2, '#fff279');
+        }
+        shadow(87, 229, 2);
+        player(105, 229, 2, visitor, 1, 0, 0, R(S(t * 3)));
+        oval(hx - 4, hy, 39, 5, '#071c3680');
+        hero(hx, hy, t, a ? S(clamp(dt / 0.46) * Math.PI) : 0, 0);
+        let bx = -2,
+          by = 269,
+          br = 9;
+        if (a) {
+          const px = pass ? tx - 6 : bx,
+            py = pass ? ty - 4 : by;
+          if (pass && u < 1) {
+            bx = mix(bx, px, u);
+            by = mix(by, py, u) - 13 * S(u * Math.PI);
+            br = mix(9, 5, u);
+          } else {
+            bx = mix(px, shot, d);
+            by = mix(py, win ? 143 : 153, d) - 20 * S(d * Math.PI);
+            br = mix(pass ? 5 : 9, 2, d);
+            if (d === 1 && !win) {
+              let bounce = clamp((dt - (pass ? 1.46 : 0.9)) / 0.52);
+              by += bounce * 22;
+              bx += bounce * 7;
+            }
+          }
+        }
+        if (!a || !u) oval(bx - 1, by + 8, 12, 2, '#07254095');
+        if (a && u > 0 && d < 1 && !reduced) {
+          let ang = pass && v === 0 ? -1 : shot / 40;
+          for (let i = 1; i < 4; i++) line(bx - ang * i * 3, by + i * 5, bx, by, '#fffadf47', i);
+        }
+        ball(bx, by, br, (d + u) * 9 + 0.26);
+        if (unlocked && win && !reduced) confetti(t);
+        c.restore();
+      }
+      function confetti(t) {
+        for (let i = 0; i < 108; i++) {
+          let x = R(S(i * 13 + 0.5) * mid),
+            y = R((i * 57 + t * 52) % 300);
+          box(x, y, 2, 3, ['#ff5179', '#ffe683', '#5bfabc', '#fff'][i % 4]);
+        }
+      }
+      let unlocked = false;
+      function render(ms) {
+        if (ms - frameTime >= 1000 / 32) {
+          frameTime = ms;
+          world(reduced ? 0 : ms / 1000);
+        }
+        requestAnimationFrame(render);
+      }
+      const icons = {
+        kick: '<path d="M4 24 24 4M14 4H24V14M3 12l7-7M15 25l8-8" />',
+        pass: '<path d="M3 23Q5 8 25 9M18 3L25 9L18 16"/><path d="M10 24l1-2m4-3 2-1"/>',
+        next: '<path d="M5 14H24L16 6M24 14L16 22"/>',
+        star: '<path d="M14 2l3.5 8 8.5 1-6 6 1.6 9-7.6-4-8 4 2-9-6-6 8-1Z"/>',
+        run: '<path d="m1 22 9-9 4 4L26 5m-9 0h9v9"/>',
+        back: '<path d="M6 12a10 10 0 1 1 2 9M5 4v9h9"/>',
+      };
+      function panel(tag, title, desc, opts) {
+        $('#tag').textContent = tag;
+        $('h1').textContent = title;
+        $('p').textContent = desc;
+        choices = opts;
+        $('#choices').replaceChildren(
+          ...opts.map(([a, b, ic, fn], i) => {
+            let el = document.createElement('button');
+            el.innerHTML =
+              '<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true">' +
+              icons[ic] +
+              '</svg><div><b>' +
+              a +
+              '</b><small>' +
+              b +
+              '</small></div>';
+            el.onclick = () => {
+              if (!anim && choices === opts) {
+                if (sound) enable();
+                fn();
+              }
+            };
+            return el;
+          }),
+        );
+        $('#moment').classList.remove('sleep');
+        $('#moment').inert = false;
+      }
+      function score(time) {
+        $('#score').textContent = points.join(' : ');
+        $('#time').textContent = time;
+        $('#home').textContent = teams[kit];
+        $('#away').textContent = teams[visitor];
+        $('#teams').style.setProperty('--kit', kit === 0 ? '#5effbd' : palettes[kit][0]);
+      }
+      function start() {
+        g = { apps: 0, goals: 0, assists: 0, trust: 0, skill: 0, age: 17 };
+        stage = 'debut';
+        change(0, 1);
+        pace = 0;
+        points = [1, 1];
+        score('90′ +3');
+        panel('17세　/　11경기 연속 벤치　/　첫 출전', '첫 터치에 승부가 걸렸다.', '', [
+          ['직접 찬다', '먼 쪽 골문을 노린다', 'kick', () => play('kick')],
+          ['9번에게 패스', '득점왕이 노마크', 'pass', () => play('pass')],
+        ]);
+      }
+      function enable() {
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          audioCtx.resume().catch(() => {});
+        } catch {
+          sound = false;
+        }
+      }
+      function noise(mode) {
+        if (!sound || !audioCtx) return;
+        const ac = audioCtx,
+          now = ac.currentTime,
+          k = mode === 'boot',
+          duration = k ? 0.16 : mode === 'roar' ? 1.75 : 0.74;
+        const src = ac.createBufferSource(),
+          buffer = ac.createBuffer(1, R(ac.sampleRate * duration), ac.sampleRate),
+          f = buffer.getChannelData(0);
+        for (let i = 0; i < f.length; i++) f[i] = Math.random() * 2 - 1;
+        const filter = ac.createBiquadFilter(),
+          gain = ac.createGain();
+        filter.type = k ? 'lowpass' : 'bandpass';
+        filter.frequency.value = k ? 580 : mode === 'roar' ? 920 : 480;
+        gain.gain.value = 0.001;
+        gain.gain.exponentialRampToValueAtTime(k ? 0.78 : 0.19, now + (k ? 0.008 : 0.13));
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        src.buffer = buffer;
+        src.connect(filter).connect(gain).connect(ac.destination);
+        src.start();
+      }
+      function speaker() {
+        $('#mute').setAttribute('aria-label', sound ? '소리 끄기' : '소리 켜기');
+        $('#mute').innerHTML =
+          '<svg viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2z"/><path stroke="white" stroke-width="2" fill="none" d="' +
+          (sound ? 'M15 8Q19 12 15 16M18 5Q25 12 18 19' : 'M16 9L22 15M16 15L22 9') +
+          '"/></svg>';
+      }
+      $('#mute').onclick = () => {
+        sound = !sound;
+        if (sound) {
+          enable();
+          noise('crowd');
+        } else if (audioCtx) audioCtx.suspend().catch(() => {});
+        speaker();
+      };
+      function change(side, next) {
+        kit = side;
+        visitor = next;
+        screenCanvas.setAttribute('aria-label', teams[side] + ' 37번이 골문 앞에서 공을 받았습니다.');
+      }
+      function readField(t) {
+        const keeper = 8 * S(t * 1.6),
+          side = g.target || -1;
+        return {
+          keeper,
+          side,
+          kick: side * keeper < 4.8 + g.skill * 0.68,
+          pass: S(t * 1.3) < 0.64 + g.trust * 0.075,
+        };
+      }
+      function play(kind) {
+        if (anim) return;
+        const pass = kind === 'pass',
+          cue = readField(reduced ? 0 : frameTime / 1000);
+        const { side, keeper } = cue,
+          won = pass ? cue.pass : cue.kick;
+        g.lastWin = won;
+        const target = won ? (pass ? -29 : side * 34) : pass ? 10 : side * 13;
+        anim = { kind, at: performance.now(), keeper, target, won };
+        $('#moment').inert = true;
+        $('#moment').classList.add('sleep');
+        setTimeout(() => noise('boot'), 160);
+        if (pass) setTimeout(() => noise('boot'), 850);
+        const reach = pass ? 1460 : 900;
+        setTimeout(() => {
+          unlocked = true;
+          if (won) {
+            points[0]++;
+            if (pass) g.assists++;
+            else g.goals++;
+          }
+          score('FT');
+          noise(won ? 'roar' : 'crowd');
+          $('#shout').textContent = won ? (pass ? 'ASSIST!' : 'GOAL!') : 'SAVE!';
+        }, reach);
+        setTimeout(() => {
+          anim = null;
+          unlocked = false;
+          $('#shout').textContent = '';
+          if (pass) g.trust++;
+          else g.skill++;
+          if (stage === 'debut') {
+            g.apps = 1;
+            g.first = kind;
+            g.firstWon = won;
+            contract();
+          } else if (stage === 'return') {
+            g.midWon = won;
+            winter(pass, won);
+          } else finish(pass, won);
+        }, reach + 1060);
+      }
+      function contract() {
+        stage = 'contract';
+        const pass = g.first === 'pass',
+          win = g.firstWon;
+        const role = pass ? '9번과 투톱' : '9번과 주전 경쟁';
+        const desc = pass
+          ? win
+            ? '“너랑 한 번 더 뛰고 싶다.” 득점왕이 감독에게 투톱을 요청했다.'
+            : '9번의 슛이 막혔다. 라커룸에서 그가 먼저 말을 걸었다. “다음에도 내 발로 줘.”'
+          : win
+            ? '데뷔골 영상이 퍼졌다. 감독은 내년부터 9번과 최전방 자리를 놓고 경쟁하라고 했다.'
+            : '골키퍼가 읽었다. 벤치로 돌아오자 감독이 한마디 했다. “또 그 자리가 오면 또 차.”';
+        panel(
+          '17세　/　인천　/　프로 첫 경기',
+          win
+            ? pass
+              ? '데뷔 3분 만에 결승골 도움.'
+              : '첫 슈팅이 결승골이 됐다.'
+            : pass
+              ? '첫 도움까지 한 뼘.'
+              : '첫 슛은 장갑 끝에 걸렸다.',
+          desc,
+          [
+            ['인천에 남는다', role, 'star', () => season(false)],
+            ['광주로 임대', '선발 20경기 보장', 'run', () => season(true)],
+          ],
+        );
+      }
+      function season(loan) {
+        g.loan = loan;
+        g.age = 18;
+        pace = 1;
+        stage = 'return';
+        const pair = g.first === 'pass';
+        change(loan ? 3 : 0, loan ? 0 : 2);
+        let starts = loan ? 25 : pair ? 17 : g.firstWon ? 12 : 7;
+        const games = starts + (loan ? 2 : 8),
+          goals = R(starts * (pair ? 0.24 : 0.54)) + (g.firstWon ? 1 : 0),
+          assists = R(starts * (pair ? 0.48 : 0.13));
+        g.apps += games;
+        g.goals += goals;
+        g.assists += assists;
+        if (loan) g.skill += 2;
+        else if (pair) g.trust += 2;
+        else g.skill++;
+        g.apps++;
+        g.target = 1;
+        points = [0, 0];
+        score('87′');
+        let headline = loan
+          ? '친정팀 골문 앞에 섰다.'
+          : pair
+            ? '이번엔 9번이 날 봤다.'
+            : '처음으로 9번을 밀어냈다.';
+        let line = loan
+          ? '인천 감독이 관중석에서 지켜본다. 오른쪽에 동료가 뛰어든다.'
+          : pair
+            ? '벽 패스가 돌아왔다. 득점왕이 다시 오른쪽으로 돌아 뛴다.'
+            : '선발 명단에 내 이름이 먼저 적혔다. 교체로 들어온 9번이 손을 든다.';
+        panel(
+          '18세　/　' + teams[kit] + '　' + games + '경기 ' + goals + '골 ' + assists + '도움',
+          headline,
+          line,
+          [
+            ['직접 찬다', '오른쪽 구석으로', 'kick', () => play('kick')],
+            [
+              loan ? '동료에게 패스' : '9번에게 패스',
+              loan ? '수비 뒤로 찔러준다' : '한 번 더 주고받기',
+              'pass',
+              () => play('pass'),
+            ],
+          ],
+        );
+      }
+      function winter(pass, won) {
+        stage = 'contract';
+        const loan = g.loan;
+        const ask = won ? '서울은 이적료 12억 원을 제시했다.' : '서울에선 1년간 특별 훈련을 약속했다.';
+        const back = loan
+          ? '임대가 끝났다. 인천에서 주전 제안이 왔다.'
+          : '9번이 이적을 요청했다. 인천은 내게 주전을 제안했다.';
+        const headline = won
+          ? pass
+            ? '내 패스로 결승골을 만들었다.'
+            : '내 골로 승점 3점을 땄다.'
+          : '무승부로 끝난 시즌.';
+        panel('18세　/　겨울 이적시장', headline, back + ' ' + ask, [
+          [loan ? '인천으로 복귀' : '인천에 잔류', '최전방 주전', 'star', () => finals(false)],
+          ['서울로 이적', won ? '아시아 무대 도전' : '감독의 특별 훈련', 'run', () => finals(true)],
+        ]);
+      }
+      function finals(move) {
+        stage = 'final';
+        g.age = 19;
+        g.move = move;
+        change(move ? 2 : 0, move ? 0 : 2);
+        const apps = move ? (g.midWon ? 23 : 16) : 30;
+        const goals = R(apps * (0.35 + g.skill * 0.075)),
+          assists = R(apps * (0.11 + g.trust * 0.07));
+        g.apps += apps + 1;
+        g.goals += goals;
+        g.assists += assists;
+        if (move) g.trust += 2;
+        else g.skill += 2;
+        g.target = -1;
+        points = [2, 2];
+        score('90′ +1');
+        panel(
+          '19세　/　컵 결승　/　' + teams[kit] + '　' + goals + '골 ' + assists + '도움',
+          '나를 부르던 9번이 앞을 막는다.',
+          move
+            ? '인천에 남은 선배가 수비까지 내려왔다. 오늘 이기면 내 첫 우승이다.'
+            : '서울로 떠난 선배가 내 왼발 쪽을 막는다. 오른쪽엔 신인 동료가 비어 있다.',
+          [
+            [
+              '왼발로 감는다',
+              g.skill >= 3 ? '익숙한 왼쪽 구석' : '왼쪽 수비를 넘긴다',
+              'kick',
+              () => play('kick'),
+            ],
+            [
+              '후배에게 패스',
+              g.trust >= 3 ? '발밑으로 정확하게' : '데뷔골을 만들어 준다',
+              'pass',
+              () => play('pass'),
+            ],
+          ],
+        );
+      }
+      function finish(pass, won) {
+        stage = 'end';
+        const end = won
+          ? pass
+            ? '후배의 데뷔골로 첫 우승.'
+            : '결승골, 그리고 첫 우승.'
+          : '승부차기 끝에 준우승.';
+        const result = won
+          ? pass
+            ? '2년 전 내가 서 있던 자리에서 막내가 컵을 들어 올렸다.'
+            : '결승 휘슬이 울리자 등번호 37번을 부르는 함성이 터졌다.'
+          : '선배가 먼저 다가왔다. “첫 경기 기억나지? 이번엔 내가 가져간다.”';
+        if (!won) score('PK  4 – 5');
+        const offer =
+          won && g.goals >= 22
+            ? '도르트문트가 내 골 장면을 요청했다.'
+            : g.assists >= 16
+              ? '아약스에서 에이전트에게 연락이 왔다.'
+              : '다음 주 첫 국가대표 소집이 기다린다.';
+        panel(
+          '19세　/　통산 ' + g.apps + '경기 ' + g.goals + '골 ' + g.assists + '도움',
+          end,
+          result + ' ' + offer,
+          [['다시 데뷔하기', '첫 터치 체험판 종료', 'back', start]],
+        );
+      }
+      addEventListener('keydown', (e) => {
+        if (!e.repeat && ['1', '2'].includes(e.key)) $('#choices').children[Number(e.key) - 1]?.click();
+      });
+      addEventListener('resize', resetView);
+      resetView();
+      speaker();
+      start();
+      requestAnimationFrame(render);
+    </script>
+  </body>
+</html>
