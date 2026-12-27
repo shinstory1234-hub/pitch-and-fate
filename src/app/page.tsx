@@ -1,5 +1,5 @@
-import Manager from '@/season/Manager';
+import Career from '@/life/Career';
 
 export default function HomePage() {
-  return <Manager />;
+  return <Career />;
 }

@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node tests/career.mjs && node tests/manager.mjs",
+    "test": "node tests/career.mjs && node tests/manager.mjs && node tests/life.mjs",
     "lint": "eslint"
   },
   "dependencies": {

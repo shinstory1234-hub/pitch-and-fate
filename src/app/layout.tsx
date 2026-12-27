@@ -3,9 +3,9 @@ import '@fontsource-variable/noto-sans-kr';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Pitch & Fate | 축구 감독',
+  title: 'Pitch & Fate | 나의 축구 인생',
   description:
-    '인천 파도의 감독으로 경기 흐름을 읽고 선수를 영입해 프리미어 리그 우승에 도전하세요.',
+    '16세 첫 시즌부터 은퇴까지, 나만의 축구 인생을 만들어 보세요.',
 };
 
 export default function RootLayout({
